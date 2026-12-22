@@ -15,8 +15,8 @@ jobs:
           - { runner: macos-latest, os: mac, arch: arm64, app: release/mac-arm64/LKML Client.app/Contents/MacOS/LKML Client }
           - { runner: windows-latest, os: win, arch: x64, app: release/win-unpacked/LKML Client.exe }
           - { runner: windows-11-arm, os: win, arch: arm64, app: release/win-arm64-unpacked/LKML Client.exe }
-          - { runner: ubuntu-latest, os: linux, arch: x64, app: /opt/lkml-client/lkml-client }
-          - { runner: ubuntu-24.04-arm, os: linux, arch: arm64, app: /opt/lkml-client/lkml-client }
+          - { runner: ubuntu-latest, os: linux, arch: x64, app: /usr/bin/lkml-client }
+          - { runner: ubuntu-24.04-arm, os: linux, arch: arm64, app: /usr/bin/lkml-client }
     name: ${{ matrix.os }} ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
