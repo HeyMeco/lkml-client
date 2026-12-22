@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title">
+  <title id="title">LKML Client</title>
+  <defs>
+    <linearGradient id="background" x2="1" y2="0.35">
+      <stop stop-color="#15565a"/>
+      <stop offset=".55" stop-color="#102e35"/>
+      <stop offset="1" stop-color="#0b222b"/>
+    </linearGradient>
+    <g id="thread" fill="none" stroke="#62dcca" stroke-width="3">
+      <path d="M0 94H76Q96 94 109 107L139 137Q152 150 172 150H205M0 150H205M0 206H60Q80 206 93 193L123 163Q136 150 156 150"/>
+      <g fill="#164349">
+        <circle cx="64" cy="94" r="7"/>
+        <circle cx="103" cy="150" r="7"/>
+        <circle cx="60" cy="206" r="7"/>
+        <circle cx="205" cy="150" r="7"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="1200" height="300" rx="28" fill="url(#background)"/>
+  <g opacity=".36">
+    <use href="#thread"/>
+    <use href="#thread" transform="translate(1200 300) rotate(180)"/>
+  </g>
+  <g id="brand" transform="translate(600 150)">
+    <g transform="translate(-351 -80) scale(2.5)" fill="white">
+      <rect width="64" height="64" rx="14" fill="#102e35"/>
+      <path d="M8 43V31C8 13 22 5 32 18C42 5 56 13 56 31V43L38 32H26Z
+               M9 48 32 34 55 48Q54 53 48 53H16Q10 53 9 48Z"/>
+      <g fill="#102e35">
+        <circle cx="21" cy="25" r="3.5"/>
+        <circle cx="43" cy="25" r="3.5"/>
+      </g>
+      <path fill="#ffb630" d="M20 32Q32 25 44 32L35 41Q32 44 29 41Z"/>
+      <rect width="64" height="64" rx="14" fill="none" stroke="#78e0d3" stroke-opacity=".38" stroke-width=".6"/>
+    </g>
+    <text x="-151" y="34" textLength="500" lengthAdjust="spacingAndGlyphs" font-family="Helvetica Neue, Arial, sans-serif" font-size="94" font-weight="700" letter-spacing="-3" fill="white">LKML<tspan dx="22" fill="#7de4d3" font-weight="400">Client</tspan></text>
+  </g>
+</svg>
