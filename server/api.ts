@@ -7,7 +7,7 @@ import { assemble, checkpatch, loadRange, maintainers } from "./git.ts";
 import { importState, startImport } from "./history.ts";
 import { imapFolders, syncImap } from "./imap.ts";
 import { fetchThread, searchLore, subscribe, syncList } from "./lore.ts";
-import { getPassword, secretStore, setPassword } from "./secrets.ts";
+import { getPassword, peekSecret, setPassword } from "./secrets.ts";
 import { preview, requireAccount, sendDraft, sendTest } from "./send.ts";
 import { Smtp } from "./smtp.ts";
 
@@ -27,11 +27,12 @@ function readAccount(a: Account): Account {
 
 async function state(): Promise<AppState> {
   const account = db.getAccount();
+  const secret = await peekSecret(account?.email ?? "probe");
   const unread = (v: db.View): number => db.listThreads(v, { limit: 300 }).filter((t) => t.unread).length;
   return {
     account,
-    hasPassword: account ? !!(await getPassword(account.email)) : false,
-    secretStore: await secretStore(account?.email ?? "probe"),
+    hasPassword: !!account && !!secret?.password,
+    secretStore: secret?.store ?? "waiting",
     lists: db.listInfos().map(({ name, address, lastSync }) => ({ name, address, lastSync })),
     unread: { inbox: unread("inbox"), following: unread("following"), submissions: unread("submissions") },
     drafts: db.listDrafts().length,

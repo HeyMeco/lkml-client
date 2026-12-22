@@ -82,6 +82,13 @@ export function App() {
     return () => clearInterval(t);
   }, [importing, reload]);
 
+  const waiting = state?.secretStore === "waiting";
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(loadState, 2000);
+    return () => clearInterval(t);
+  }, [waiting, loadState]);
+
   const work = async (label: string, fn: () => Promise<string | void>) => {
     setBusy(label);
     setNote(null);
@@ -254,6 +261,7 @@ export function App() {
       )}
 
       <main>
+        {waiting && <p className="banner warn keychain" role="status">Waiting for access to your saved password. Answer the system's keychain dialog, which may be behind this window. Until then, mail is not checked or sent.</p>}
         {view === "cycle" && <ReleaseCycle />}
         {view === "settings" && <Settings state={state} onState={setState} />}
         {view === "series" && (state.account && openSeries ? (

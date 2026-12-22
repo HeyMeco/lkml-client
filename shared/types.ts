@@ -86,7 +86,8 @@ export interface ListInfo {
 export interface AppState {
   account: Account | null;
   hasPassword: boolean;
-  secretStore: "keychain" | "file" | "env";
+  /** "waiting" while the system asks the user for access to the saved password. */
+  secretStore: "keychain" | "file" | "env" | "waiting";
   lists: ListInfo[];
   unread: { inbox: number; following: number; submissions: number };
   drafts: number;

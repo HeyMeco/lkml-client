@@ -94,7 +94,7 @@ export function Settings({ state, onState }: { state: AppState; onState: (s: App
           <label className="wide">Password<input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={state.hasPassword ? "Saved. Type to replace" : ""} /></label>
         </div>
         {preset?.hint && <p className="banner">{preset.hint}</p>}
-        <p className="muted">{state.secretStore === "keychain" ? "Your password is kept in the system keychain." : state.secretStore === "env" ? "Your password comes from LKML_PASSWORD." : "No system keychain was found, so your password is kept in a file only you can read."}</p>
+        <p className="muted">{state.secretStore === "keychain" || state.secretStore === "waiting" ? "Your password is kept in the system keychain." : state.secretStore === "env" ? "Your password comes from LKML_PASSWORD." : "No system keychain was found, so your password is kept in a file only you can read."}</p>
         <h3>Sending</h3>
         <Server kind="smtp" value={a.smtp} onChange={(p) => setA({ ...a, smtp: { ...a.smtp, ...p } })} />
         <h3>Receiving</h3>
