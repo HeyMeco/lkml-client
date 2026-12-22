@@ -1,6 +1,7 @@
-import { useState } from "react";
-import type { Account, AppState, Security, ServerConfig } from "../shared/types.ts";
+import { useEffect, useState } from "react";
+import type { Account, AppState, McpAccess, Security, ServerConfig } from "../shared/types.ts";
 import { lintAccount } from "../shared/lint.ts";
+import { claudeCommand, clientConfig, type McpSetup } from "../shared/mcp.ts";
 import { Advice } from "./Advice.tsx";
 import { api, mac, message } from "./lib.ts";
 
@@ -37,6 +38,60 @@ function Server({ value, kind, onChange }: { value: ServerConfig; kind: "smtp" |
       <label>Port<input type="number" value={value.port} onChange={(e) => onChange({ port: Number(e.target.value) })} /></label>
       <label className="wide">Username<input value={value.user} autoComplete="off" onChange={(e) => onChange({ user: e.target.value })} /></label>
     </div>
+  );
+}
+
+function Snippet({ label, text }: { label: string; text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <>
+      <div className="row">
+        <h3>{label}</h3><span className="grow" />
+        <button aria-label={`Copy setup for ${label}`} onClick={() => navigator.clipboard.writeText(text).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)))}>{copied ? "Copied" : "Copy"}</button>
+      </div>
+      <pre className="raw mono" tabIndex={0} aria-label={label}>{text}</pre>
+    </>
+  );
+}
+
+function Assistants({ access, onState }: { access: McpAccess; onState: (s: AppState) => void }) {
+  const [setup, setSetup] = useState<McpSetup | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => void api<McpSetup>("mcp/setup").then(setSetup, (e) => setError(message(e))), []);
+
+  const change = async (next: McpAccess) => {
+    setBusy(true);
+    setError("");
+    try {
+      onState(await api<AppState>("mcp/access", { access: next }));
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card">
+      <h2>AI assistants (MCP)</h2>
+      <p className="muted">An assistant you connect can search lore and read the mail stored here, including private replies in kernel threads. Its provider sees what it reads. It can never send mail.</p>
+      <label>Assistants may
+        <select value={access} disabled={busy} onChange={(e) => void change(e.target.value as McpAccess)}>
+          <option value="off">Do nothing (off)</option>
+          <option value="read">Read mail only</option>
+          <option value="draft">Read mail, follow threads and save drafts</option>
+        </select>
+      </label>
+      {error && <p className="banner bad" role="alert">{error}</p>}
+      {access !== "off" && setup && (
+        <>
+          <p className="muted">To connect one, run the command or add the configuration. Changes to access apply right away, also to assistants already connected.</p>
+          <Snippet label="Claude Code" text={claudeCommand(setup)} />
+          <Snippet label="Other clients" text={clientConfig(setup)} />
+        </>
+      )}
+    </section>
   );
 }
 
@@ -152,6 +207,7 @@ export function Settings({ state, onState }: { state: AppState; onState: (s: App
         </form>
         {listNote && <p className="muted" role="status">{listNote}</p>}
       </section>
+      <Assistants access={state.mcp} onState={onState} />
       <p className="muted">Shortcuts: <kbd>j</kbd> <kbd>k</kbd> move between threads, <kbd>r</kbd> reply, <kbd>f</kbd> follow, <kbd>e</kbd> archive, <kbd>[</kbd> <kbd>]</kbd> previous and next patch, <kbd>/</kbd> search, <kbd>{mac ? "⌘" : "Ctrl"} Enter</kbd> send.</p>
     </div>
   );

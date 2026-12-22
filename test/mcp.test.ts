@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { claudeCommand, clientConfig } from "../shared/mcp.ts";
 import type { ReplyDraft, SeriesDraft } from "../shared/types.ts";
 
 // This process plays the running app: both open the same database at once.
@@ -92,4 +93,32 @@ test("drafts v2 of a series", async () => {
   const d = db.listDrafts().find((x): x is SeriesDraft => x.kind === "series")!;
   assert.deepEqual([d.version, d.previous, d.patches[0].notes, d.cover.enabled, d.to], [2, "p@x", "v2: explain c()", false, "linux-kernel@vger.kernel.org"]);
   assert.match((await call("list_drafts", { id: d.id })).text, /---\nv2: explain c\(\)/);
+});
+
+test("access set in the app applies to a connected assistant", async () => {
+  const drafts = db.listDrafts().length;
+  const reply = { id: "q@x", body: "> x\n\nHi" };
+  db.setKv("mcp", "read");
+  assert.ok(!(await call("get_message", { id: "p@x" })).error);
+  assert.ok(!(await call("refresh", { view: "following" })).text.includes("read only"));
+  for (const [name, args] of [["draft_reply", reply], ["draft_series", { repo, range: "HEAD~1..HEAD" }], ["follow_thread", { id: "q@x" }]] as const) {
+    const r = await call(name, args);
+    assert.ok(r.error && /read only/.test(r.text), name);
+  }
+  db.setKv("mcp", "off");
+  for (const [name, args] of [["get_message", { id: "p@x" }], ["list_drafts", {}], ["refresh", { view: "following" }]] as const) {
+    const r = await call(name, args);
+    assert.ok(r.error && /turned off/.test(r.text), name);
+  }
+  assert.equal(db.listDrafts().length, drafts);
+  assert.equal(db.threadMeta("q@x").followed, false);
+  db.setKv("mcp", "draft");
+  assert.ok(!(await call("draft_reply", reply)).error);
+});
+
+test("setup text quotes paths and names a moved mail store", () => {
+  const setup = { command: "/Applications/LKML Client.app/x", args: ["--mcp"], env: { LKML_CLIENT_HOME: "/my mail" } };
+  assert.equal(claudeCommand(setup), 'claude mcp add --scope user lkml -e "LKML_CLIENT_HOME=/my mail" -- "/Applications/LKML Client.app/x" --mcp');
+  assert.equal(claudeCommand({ command: "node", args: ["/a/mcp.ts"], env: {} }), "claude mcp add --scope user lkml -- node /a/mcp.ts");
+  assert.deepEqual(JSON.parse(clientConfig(setup)).mcpServers.lkml, setup);
 });

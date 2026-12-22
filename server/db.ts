@@ -2,7 +2,7 @@ import { mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseSubject } from "../shared/subject.ts";
-import type { Account, Addr, Draft, ListInfo, Message, SubmissionStatus, ThreadSummary, Trailer } from "../shared/types.ts";
+import type { Account, Addr, Draft, ListInfo, McpAccess, Message, SubmissionStatus, ThreadSummary, Trailer } from "../shared/types.ts";
 import type { Parsed } from "./parse.ts";
 import { dataDir } from "./paths.ts";
 
@@ -66,6 +66,7 @@ export function setKv(key: string, value: unknown): void {
 }
 
 export const getAccount = (): Account | null => getKv<Account>("account");
+export const mcpAccess = (): McpAccess => getKv<McpAccess>("mcp") ?? "draft";
 export function myAddresses(): string[] {
   const a = getAccount();
   return a ? [a.email, ...a.aliases].map((s) => s.toLowerCase()) : [];

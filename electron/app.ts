@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, Menu, nativeTheme, Notification, powerMonitor, protocol, session, shell } from "electron";
 import { page } from "../server/static.ts";
 import { call, onBackend, pending, startBackend } from "./calls.ts";
-import { contextMenu, menu } from "./menu.ts";
+import { contextMenu, mcpSetup, menu } from "./menu.ts";
 
 const ORIGIN = "app://lkml";
 const LINK = "lkml-client:";
@@ -105,6 +105,7 @@ async function handle(req: Request): Promise<Response> {
     const picked = win ? await dialog.showOpenDialog(win, { properties: ["openDirectory"], message: "Choose a git repository" }) : null;
     return json(200, JSON.stringify({ path: picked?.filePaths[0] ?? null }));
   }
+  if (name === "mcp/setup") return json(200, JSON.stringify(mcpSetup()));
   const { status, json: body } = await call(name, await req.text());
   return json(status, body);
 }

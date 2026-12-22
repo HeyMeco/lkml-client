@@ -1,4 +1,6 @@
 import { app, clipboard, Menu, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { homeEnv } from "../server/paths.ts";
+import { claudeCommand, type McpSetup } from "../shared/mcp.ts";
 
 interface Actions {
   tell(type: string, hash?: string): void;
@@ -6,14 +8,17 @@ interface Actions {
   openExternal(url: string): void;
 }
 
+export const mcpSetup = (): McpSetup => ({
+  command: process.env.APPIMAGE ?? app.getPath("exe"), // AppImages run from a temporary mount, so name the file itself
+  args: [...(app.isPackaged ? [] : [app.getAppPath()]), "--mcp", ...(process.platform === "linux" ? ["--ozone-platform=headless"] : [])], // headless: works without a display
+  env: homeEnv(),
+});
+
 export function menu({ tell, openWindow, openExternal }: Actions): Menu {
   const mac = process.platform === "darwin";
   const line: MenuItemConstructorOptions = { type: "separator" };
   const view = (label: string, hash: string, accelerator: string): MenuItemConstructorOptions => ({ label, accelerator, click: () => openWindow(hash) });
   const settings = view("Settings…", "#/settings", "CmdOrCtrl+,");
-  // AppImages run from a temporary mount, so the command names the file itself.
-  const program = process.env.APPIMAGE ?? app.getPath("exe");
-  const mcp = `claude mcp add --scope user lkml -- "${program}"${app.isPackaged ? "" : ` "${app.getAppPath()}"`} --mcp${process.platform === "linux" ? " --ozone-platform=headless" : ""}`; // headless: works without a display
   return Menu.buildFromTemplate([
     ...(mac
       ? [{ label: app.name, submenu: [{ role: "about" }, line, settings, line, { role: "services" }, line, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, line, { role: "quit" }] } satisfies MenuItemConstructorOptions]
@@ -56,7 +61,7 @@ export function menu({ tell, openWindow, openExternal }: Actions): Menu {
       role: "help",
       submenu: [
         { label: "LKML Client on GitHub", click: () => openExternal("https://github.com/HeyMeco/lkml-client") },
-        { label: "Copy MCP Setup Command", click: () => clipboard.writeText(mcp) },
+        { label: "Copy MCP Setup Command", click: () => clipboard.writeText(claudeCommand(mcpSetup())) },
       ],
     },
   ]);

@@ -70,19 +70,21 @@ Mail and drafts live in `~/Library/Application Support/lkml-client` on macOS, `%
 
 The MCP server lets an assistant search lore, read threads, collect review comments by file and line, and prepare replies and new versions of a series. It works whether or not the app is running, and shares its data.
 
+*Settings > AI assistants* has the setup for your system ready to copy. There you also choose what assistants may do: nothing, read mail only, or read, follow threads and save drafts (the default). A change applies right away, also to assistants already connected.
+
 Claude Code:
 
 ```sh
 claude mcp add --scope user lkml -- node /path/to/lkml-client/server/mcp.ts
 ```
 
-With the desktop app, choose *Help > Copy MCP Setup Command* instead. It needs no Node or source checkout:
+With the desktop app, use the command from Settings or *Help > Copy MCP Setup Command* instead. It needs no Node or source checkout:
 
 ```sh
 claude mcp add --scope user lkml -- "/Applications/LKML Client.app/Contents/MacOS/LKML Client" --mcp
 ```
 
-That is the macOS command. The menu item fills in the right path on each system.
+That is the macOS command. Both fill in the right path on each system.
 
 Other clients:
 

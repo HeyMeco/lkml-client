@@ -1,12 +1,15 @@
+import { join } from "node:path";
 import { validAddress } from "../shared/address.ts";
+import type { McpSetup } from "../shared/mcp.ts";
 import { parseSubject } from "../shared/subject.ts";
-import type { Account, AppState, Draft, SeriesDraft, SeriesPatch, ThreadDetail } from "../shared/types.ts";
+import type { Account, AppState, Draft, McpAccess, SeriesDraft, SeriesPatch, ThreadDetail } from "../shared/types.ts";
 import { netNext, releaseTags } from "./cycle.ts";
 import * as db from "./db.ts";
 import { assemble, checkpatch, loadRange, maintainers } from "./git.ts";
 import { importState, startImport } from "./history.ts";
 import { imapFolders, syncImap } from "./imap.ts";
 import { fetchThread, searchLore, subscribe, syncList } from "./lore.ts";
+import { homeEnv } from "./paths.ts";
 import { getPassword, peekSecret, setPassword } from "./secrets.ts";
 import { preview, requireAccount, sendDraft, sendTest } from "./send.ts";
 import { Smtp } from "./smtp.ts";
@@ -36,6 +39,7 @@ async function state(): Promise<AppState> {
     lists: db.listInfos().map(({ name, address, lastSync }) => ({ name, address, lastSync })),
     unread: { inbox: unread("inbox"), following: unread("following"), submissions: unread("submissions") },
     drafts: db.listDrafts().length,
+    mcp: db.mcpAccess(),
     import: importState(),
   };
 }
@@ -150,6 +154,13 @@ export const routes: Record<string, Handler> = {
   },
   "lists/remove": (b: { name: string }) => (db.removeList(b.name), state()),
   "lists/sync": async (b: { name: string; older?: boolean }) => ({ added: await syncList(b.name, b.older) }),
+  "mcp/access": (b: { access: McpAccess }) => {
+    if (!["off", "read", "draft"].includes(b.access)) throw new Error("Choose what assistants may do");
+    db.setKv("mcp", b.access);
+    return state();
+  },
+  /** The desktop app answers this itself, because there the app is the MCP server. */
+  "mcp/setup": (): McpSetup => ({ command: "node", args: [join(import.meta.dirname, "mcp.ts")], env: homeEnv() }),
   "sync/mail": async () => ({ added: await syncMail() }),
   "sync/followed": async () => ({ checked: await syncFollowed(true) }),
   "sync/mine": () => {

@@ -83,6 +83,9 @@ export interface ListInfo {
   lastSync: number;
 }
 
+/** What AI assistants may do through the MCP server: nothing, read, or also follow threads and save drafts. */
+export type McpAccess = "off" | "read" | "draft";
+
 export interface AppState {
   account: Account | null;
   hasPassword: boolean;
@@ -91,6 +94,7 @@ export interface AppState {
   lists: ListInfo[];
   unread: { inbox: number; following: number; submissions: number };
   drafts: number;
+  mcp: McpAccess;
   import: ImportState;
 }
 
