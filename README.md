@@ -1,5 +1,46 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# LKML-Client
+# LKML Client
 
-Created in [T3 Code](https://t3.codes).
+Send patch series to kernel mailing lists, follow the replies, and review other people's patches, using your own email account. It runs on your machine and opens in your browser.
+
+## Start
+
+Needs Node 24 or newer, and git.
+
+```sh
+npm install
+npm start        # http://localhost:4680
+```
+
+Add your email account in Settings. Gmail, Fastmail, iCloud and Yahoo fill in their servers automatically and need an app password. Accounts that only allow OAuth sign-in (Outlook, some Workspace and Microsoft 365 setups) are not supported.
+
+You can browse and search lists without an account.
+
+## What it does
+
+- **Submissions**: load commits from a git range or `.patch` files, write the cover letter and per-patch notes, run `get_maintainer.pl` and `checkpatch.pl`, preview the exact messages, mail yourself a test copy, then send. Your series are listed with their review tags and status. *Prepare v2* carries over recipients and links the previous version.
+- **Changes**: unified or side-by-side diffs. Review comments from the thread appear on the lines they quote.
+- **Replies**: comment on diff lines and turn the comments into one trimmed, interleaved reply, or select text and choose *Quote in reply*. Trim, wrap and tag helpers keep replies in list style.
+- **Threads**: kernel list mail from your IMAP folder, plus any list on lore.kernel.org. Followed threads and your own series are checked for replies every 10 minutes while the app runs.
+
+## How mail is handled
+
+- Messages are plain text and never re-wrapped. The tests send a series over SMTP and check that `git am` rebuilds the identical tree.
+- If a series fails halfway, resuming sends only what is missing, with the same Message-IDs.
+- IMAP is opened read-only, except to file sent copies if you turn that on. Only mail to kernel mailing lists (as listed by lore.kernel.org, plus any you add), and replies in those threads, is downloaded.
+- Your past submissions are found by searching lore.kernel.org for your email addresses, once when you add your account and then daily.
+- Your password is stored in the system keychain, or in a file only you can read if there is none. `LKML_PASSWORD` overrides both.
+- The server listens on 127.0.0.1 only. There is no login, so do not run it on a machine you share with people you do not trust.
+
+Mail and drafts live in `~/Library/Application Support/lkml-client` on macOS and `~/.local/share/lkml-client` elsewhere. Set `LKML_CLIENT_HOME` to move them and `PORT` to change the port.
+
+## Develop
+
+```sh
+npm run dev         # live reload
+npm test
+npm run typecheck
+```
+
+`shared/` holds the diff, quoting and lint logic used by both sides, `server/` the mail, lore and git code, and `web/` the React interface.

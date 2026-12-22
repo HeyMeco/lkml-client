@@ -1,0 +1,152 @@
+export interface Addr {
+  name: string;
+  address: string;
+}
+
+export interface Trailer {
+  key: string;
+  value: string;
+}
+
+export interface Message {
+  id: string;
+  threadId: string;
+  subject: string;
+  from: Addr;
+  to: Addr[];
+  cc: Addr[];
+  replyTo: Addr[];
+  date: number;
+  inReplyTo: string | null;
+  refs: string[];
+  /** null while only the list overview (headers) is known. */
+  body: string | null;
+  trailers: Trailer[];
+  attachments: string[];
+  read: boolean;
+  mine: boolean;
+}
+
+export type SubmissionStatus = "waiting" | "in review" | "reviewed" | "applied" | "superseded";
+
+export interface ThreadSummary {
+  id: string;
+  subject: string;
+  from: Addr;
+  date: number;
+  lastDate: number;
+  count: number;
+  unread: number;
+  patches: number;
+  version: number;
+  isPatch: boolean;
+  followed: boolean;
+  archived: boolean;
+  tags: { reviewed: number; acked: number; tested: number };
+  status: SubmissionStatus | null;
+}
+
+export interface ThreadDetail {
+  id: string;
+  followed: boolean;
+  archived: boolean;
+  messages: Message[];
+  /** The local copy is old enough to be worth refreshing in the background. */
+  stale: boolean;
+  /** Set when lore could not be reached and only local copies are shown. */
+  warning: string | null;
+}
+
+export type Security = "tls" | "starttls" | "none";
+
+export interface ServerConfig {
+  host: string;
+  port: number;
+  security: Security;
+  user: string;
+}
+
+export interface Account {
+  name: string;
+  email: string;
+  aliases: string[];
+  signature: string;
+  smtp: ServerConfig;
+  imap: (ServerConfig & { folder: string; saveSent: boolean; sentFolder: string }) | null;
+}
+
+export interface ListInfo {
+  name: string;
+  address: string;
+  lastSync: number;
+}
+
+export interface AppState {
+  account: Account | null;
+  hasPassword: boolean;
+  secretStore: "keychain" | "file" | "env";
+  lists: ListInfo[];
+  unread: { inbox: number; following: number; submissions: number };
+  drafts: number;
+  import: ImportState;
+}
+
+/** Progress of fetching your past submissions from lore. */
+export interface ImportState {
+  running: boolean;
+  done: number;
+  total: number;
+  error: string | null;
+}
+
+export interface ReplyDraft {
+  kind: "reply";
+  id: string;
+  updated: number;
+  from: string;
+  to: string;
+  cc: string;
+  subject: string;
+  body: string;
+  inReplyTo: string | null;
+  refs: string[];
+  threadId: string | null;
+}
+
+export interface SeriesPatch {
+  author: Addr;
+  /** Subject without the [PATCH ...] prefix. */
+  title: string;
+  body: string;
+  /** Reviewer notes placed below the `---` line, not kept in git history. */
+  notes: string;
+}
+
+export interface SeriesDraft {
+  kind: "series";
+  id: string;
+  updated: number;
+  from: string;
+  to: string;
+  cc: string;
+  repo: string;
+  range: string;
+  prefix: string;
+  version: number;
+  cover: { enabled: boolean; title: string; blurb: string; stats: string };
+  patches: SeriesPatch[];
+  /** Message-ID of the previous version, linked from the changelog. */
+  previous: string | null;
+  sent: number;
+  total: number;
+}
+
+export type Draft = ReplyDraft | SeriesDraft;
+
+export interface SendResult {
+  sent: number;
+  total: number;
+  threadId: string | null;
+  error: string | null;
+  warnings: string[];
+}
