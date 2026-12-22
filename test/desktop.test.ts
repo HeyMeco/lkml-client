@@ -8,7 +8,10 @@ const home = mkdtempSync(join(tmpdir(), "lkml-test-"));
 process.env.LKML_CLIENT_HOME = home;
 const db = await import("../server/db.ts");
 const { parseMessage } = await import("../server/parse.ts");
-after(() => rmSync(home, { recursive: true, force: true }));
+after(() => {
+  db.close();
+  rmSync(home, { recursive: true, force: true });
+});
 
 const add = async (id: string, from: string, parent = "", date = new Date()) =>
   db.saveMessage((await parseMessage(Buffer.from(`From: ${from}\nTo: l@vger.kernel.org\nSubject: [PATCH] x\nMessage-ID: <${id}>\nDate: ${date.toUTCString()}\n${parent ? `In-Reply-To: <${parent}>\n` : ""}\nhi\n`)))!);

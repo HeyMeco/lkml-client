@@ -56,6 +56,7 @@ before(async () => {
 });
 after(() => {
   server.close();
+  db.close();
   rmSync(home, { recursive: true, force: true });
 });
 

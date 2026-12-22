@@ -25,7 +25,9 @@ function keychainModule({ electronPlatformName: os, arch, packager }) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-const arch = ["x64", "arm64"];
+// Both processors, unless --x64 or --arm64 asks for one. electron-builder ignores those flags for targets listed here.
+const asked = ["x64", "arm64"].filter((a) => process.argv.includes(`--${a}`));
+const arch = asked.length ? asked : ["x64", "arm64"];
 // Leaves out the keychain modules of the other targets.
 const only = (target) => [`!node_modules/@napi-rs/keyring-!(${target})/**`];
 

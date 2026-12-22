@@ -50,6 +50,7 @@ before(async () => {
 });
 after(async () => {
   await client.close();
+  db.close();
   rmSync(home, { recursive: true, force: true });
 });
 

@@ -33,6 +33,9 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
 chmodSync(join(dataDir, "mail.db"), 0o600);
 
+/** Windows cannot delete the folder while the database is open. */
+export const close = (): void => db.close();
+
 type Row = Record<string, any>;
 const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
 const q = (sql: string) => {
