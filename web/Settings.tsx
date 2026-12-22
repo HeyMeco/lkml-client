@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Account, AppState, Security, ServerConfig } from "../shared/types.ts";
 import { lintAccount } from "../shared/lint.ts";
 import { Advice } from "./Advice.tsx";
-import { api, message } from "./lib.ts";
+import { api, mac, message } from "./lib.ts";
 
 interface Preset {
   smtp: [string, number, Security];
@@ -152,7 +152,7 @@ export function Settings({ state, onState }: { state: AppState; onState: (s: App
         </form>
         {listNote && <p className="muted" role="status">{listNote}</p>}
       </section>
-      <p className="muted">Shortcuts: <kbd>j</kbd> <kbd>k</kbd> move between threads, <kbd>r</kbd> reply, <kbd>f</kbd> follow, <kbd>e</kbd> archive, <kbd>[</kbd> <kbd>]</kbd> previous and next patch, <kbd>/</kbd> search, <kbd>⌘ Enter</kbd> send.</p>
+      <p className="muted">Shortcuts: <kbd>j</kbd> <kbd>k</kbd> move between threads, <kbd>r</kbd> reply, <kbd>f</kbd> follow, <kbd>e</kbd> archive, <kbd>[</kbd> <kbd>]</kbd> previous and next patch, <kbd>/</kbd> search, <kbd>{mac ? "⌘" : "Ctrl"} Enter</kbd> send.</p>
     </div>
   );
 }

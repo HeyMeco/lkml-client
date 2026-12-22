@@ -2,18 +2,31 @@
 
 # LKML Client
 
-Send patch series to kernel mailing lists, follow the replies, and review other people's patches, using your own email account. It runs on your machine and opens in your browser.
+Send patch series to kernel mailing lists, follow the replies, and review other people's patches, using your own email account. It runs on your machine, as a desktop app or in your browser.
 
 ![A patch with review comments shown below the lines they quote](assets/screenshots/review.png)
 
 ## Start
 
-Needs Node 24 or newer, and git.
+Needs git, and Node 24 or newer to build.
 
 ```sh
 npm install
-npm start        # http://localhost:4680
+npm run dist     # desktop app for this system, in release/
+npm start        # or in your browser: http://localhost:4680
 ```
+
+`npm run dist:mac`, `dist:win` and `dist:linux` build for another system. Any of them works from a Mac.
+
+| System | Processors | Package |
+|---|---|---|
+| macOS | Apple Silicon | `.dmg` |
+| Windows | x64, arm64 | `.exe` installer |
+| Linux | x64, arm64 | `.deb`, `.AppImage` |
+
+On Debian and Ubuntu, prefer the `.deb`. The AppImage turns off the browser sandbox on systems that block user namespaces, as recent Ubuntu does.
+
+Both use the same mail and drafts. On macOS the desktop app keeps checking for replies after you close its window, and notifies you about new ones in your threads. Quit it to stop.
 
 Add your email account in Settings. Gmail, Fastmail, iCloud and Yahoo fill in their servers automatically and need an app password. Accounts that only allow OAuth sign-in (Outlook, some Workspace and Microsoft 365 setups) are not supported.
 
@@ -48,9 +61,9 @@ The screenshots use sample data. Only the Linux v7.4 announcement is a [real mes
 - IMAP is opened read-only, except to file sent copies if you turn that on. Only mail to kernel mailing lists (as listed by lore.kernel.org, plus any you add), and replies in those threads, is downloaded.
 - Your past submissions are found by searching lore.kernel.org for your email addresses, once when you add your account and then daily.
 - Your password is stored in the system keychain, or in a file only you can read if there is none. `LKML_PASSWORD` overrides both.
-- The server listens on 127.0.0.1 only. There is no login, so do not run it on a machine you share with people you do not trust.
+- The desktop app opens no network port. `npm start` does: it listens on 127.0.0.1 only. There is no login, so do not run it on a machine you share with people you do not trust.
 
-Mail and drafts live in `~/Library/Application Support/lkml-client` on macOS and `~/.local/share/lkml-client` elsewhere. Set `LKML_CLIENT_HOME` to move them and `PORT` to change the port.
+Mail and drafts live in `~/Library/Application Support/lkml-client` on macOS, `%LOCALAPPDATA%\lkml-client` on Windows and `~/.local/share/lkml-client` elsewhere. Set `LKML_CLIENT_HOME` to move them and `PORT` to change the port.
 
 ## Use it from an AI assistant (MCP)
 
@@ -61,6 +74,14 @@ Claude Code:
 ```sh
 claude mcp add --scope user lkml -- node /path/to/lkml-client/server/mcp.ts
 ```
+
+With the desktop app, choose *Help > Copy MCP Setup Command* instead. It needs no Node or source checkout:
+
+```sh
+claude mcp add --scope user lkml -- "/Applications/LKML Client.app/Contents/MacOS/LKML Client" --mcp
+```
+
+That is the macOS command. The menu item fills in the right path on each system.
 
 Other clients:
 
@@ -75,9 +96,16 @@ Tools: `list_threads`, `refresh`, `search_lore`, `get_thread`, `get_message`, `g
 ## Develop
 
 ```sh
-npm run dev         # live reload
+npm run dev         # live reload, in the browser
+npm run app         # desktop app without packaging
 npm test
 npm run typecheck
 ```
 
-`shared/` holds the diff, quoting and lint logic used by both sides, `server/` the mail, lore and git code, and `web/` the React interface.
+`shared/` holds the diff, quoting and lint logic used by both sides, `server/` the mail, lore and git code, `web/` the React interface, and `electron/` the desktop app.
+
+In the desktop app, mail, git and the database run in their own process (`electron/backend.ts`) so the window never waits for them. The page is sandboxed and has no Electron access: it calls the same API as in the browser, over a private `app://` address. Update Electron often, since it carries the browser engine.
+
+`npm run dist` signs the Mac app for your own machine only. To share it, set `SIGN=1` with a Developer ID certificate in your keychain and `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` set for notarization. The Windows installers are not signed, so SmartScreen warns before the first start.
+
+`npm run smoke -- <path to the packaged app>` starts a build and checks it. The *Desktop* workflow does this for every package on its own kind of machine.

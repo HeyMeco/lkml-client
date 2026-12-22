@@ -1,14 +1,11 @@
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { extname, join, normalize } from "node:path";
+import { join } from "node:path";
 import { routes, startBackgroundSync } from "./api.ts";
-import { dataDir } from "./db.ts";
+import { dataDir } from "./paths.ts";
+import { page } from "./static.ts";
 
 const port = Number(process.env.PORT ?? 4680);
 const dev = process.argv.includes("--dev");
-const dist = join(import.meta.dirname, "../dist");
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml" };
 const HOSTS = new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]);
 
 const vite = dev
@@ -50,15 +47,8 @@ const server = createServer(async (req, res) => {
   }
   if (vite) return vite.middlewares(req, res);
   try {
-    const wanted = join(dist, normalize(decodeURIComponent(path)));
-    const file = wanted.startsWith(dist) && extname(wanted) && existsSync(wanted) ? wanted : join(dist, "index.html");
-    const data = await readFile(file);
-    res.writeHead(200, {
-      "Content-Type": TYPES[extname(file)] ?? "application/octet-stream",
-      "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-      "X-Content-Type-Options": "nosniff",
-      "Referrer-Policy": "no-referrer",
-    });
+    const { headers, data } = await page(path);
+    res.writeHead(200, headers);
     res.end(data);
   } catch {
     reply(res, 404, { error: "Not built yet: run npm run build" });

@@ -1,16 +1,11 @@
 import { mkdirSync, chmodSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parseSubject } from "../shared/subject.ts";
 import type { Account, Addr, Draft, ListInfo, Message, SubmissionStatus, ThreadSummary, Trailer } from "../shared/types.ts";
 import type { Parsed } from "./parse.ts";
+import { dataDir } from "./paths.ts";
 
-export const dataDir =
-  process.env.LKML_CLIENT_HOME ??
-  (process.platform === "darwin"
-    ? join(homedir(), "Library", "Application Support", "lkml-client")
-    : join(process.env.XDG_DATA_HOME ?? join(homedir(), ".local", "share"), "lkml-client"));
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 chmodSync(dataDir, 0o700);
 
@@ -136,6 +131,19 @@ function toMessage(r: Row, mine: string[]): Message {
     trailers: JSON.parse(r.trailers_json) as Trailer[], attachments: JSON.parse(r.attachments_json) as string[],
     read: !!r.read, mine: mine.includes(r.from_addr),
   };
+}
+
+export const lastRow = (): number => (q("SELECT COALESCE(MAX(rowid), 0) AS n FROM messages").get() as Row).n as number;
+/** Unread mail from others, stored after `row`, in threads you follow or started. Old mail being imported is left out. */
+export function newReplies(row: number, maxAge = 3 * 86_400_000): { id: string; thread: string; subject: string; from: string }[] {
+  const mine = myAddresses();
+  return q(`SELECT id, thread, subject, from_name, from_addr FROM messages m WHERE rowid > ? AND read = 0 AND date > ?
+    AND (thread IN (SELECT id FROM threads WHERE followed = 1) OR EXISTS (SELECT 1 FROM messages r WHERE r.id = m.thread AND r.from_addr IN (SELECT value FROM json_each(?))))
+    ORDER BY date`)
+    .all(row, Date.now() - maxAge, JSON.stringify(mine))
+    .map((r) => r as Row)
+    .filter((r) => !mine.includes(r.from_addr))
+    .map((r) => ({ id: r.id, thread: r.thread, subject: r.subject, from: r.from_name || r.from_addr }));
 }
 
 export const threadOf = (id: string): string | null => ((q("SELECT thread FROM messages WHERE id = ?").get(id) as Row | undefined)?.thread as string) ?? null;

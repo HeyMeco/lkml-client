@@ -10,6 +10,19 @@ export async function api<T = unknown>(name: string, body: unknown = {}): Promis
   return data;
 }
 
+/** Set in the desktop app only, where there is no browser around the page. */
+export const desktop = location.protocol === "app:";
+
+export const mac = navigator.platform.startsWith("Mac");
+export const windows = navigator.platform.startsWith("Win");
+
+/** Runs when the window is hidden, closed or quit, so the last keystrokes are not lost. */
+export function onHide(fn: () => void): () => void {
+  const on = () => document.hidden && fn();
+  document.addEventListener("visibilitychange", on);
+  return () => document.removeEventListener("visibilitychange", on);
+}
+
 export const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 export const who = (a: Addr): string => a.name || a.address;
 

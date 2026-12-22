@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { dataDir } from "./db.ts";
+import { dataDir } from "./paths.ts";
 
 const file = join(dataDir, "credentials.json");
 const SERVICE = "lkml-client";

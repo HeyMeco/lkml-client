@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
+import { createReadStream } from "node:fs";
 import * as z from "zod/v4";
 import { formatAddrs, parseAddrs } from "../shared/address.ts";
 import { parseDiff } from "../shared/diff.ts";
@@ -16,7 +17,8 @@ import { searchLore, syncList } from "./lore.ts";
 import { compose, requireAccount } from "./send.ts";
 
 const PAGE = 40_000;
-const app = `http://localhost:${process.env.PORT ?? 4680}`;
+/** Links open the desktop app when it is the one running this server. */
+const app = process.versions.electron ? "lkml-client:/" : `http://localhost:${process.env.PORT ?? 4680}/#`;
 const day = (ms: number): string => new Date(ms).toISOString().slice(0, 16).replace("T", " ");
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 /** Long threads would flood an agent's context, so they come in pieces. */
@@ -201,7 +203,7 @@ export function createServer(): McpServer {
       const inline = comments?.map((c): InlineComment => ({ ...locate(m.body ?? "", c.quote), text: c.text }));
       const draft = replyTo(m, account, inline ? buildReview(m, inline) : `${body!.trimEnd()}\n`);
       await routes["drafts/put"]({ draft });
-      return text(`Draft saved. ${review}: ${app}/#/drafts\n\nTo: ${draft.to}\nCc: ${draft.cc}\nSubject: ${draft.subject}\n\n${draft.body}${issues(lintReply(draft))}`);
+      return text(`Draft saved. ${review}: ${app}/drafts\n\nTo: ${draft.to}\nCc: ${draft.cc}\nSubject: ${draft.subject}\n\n${draft.body}${issues(lintReply(draft))}`);
     },
   );
 
@@ -255,7 +257,7 @@ export function createServer(): McpServer {
       draft.to = formatAddrs(messages[0].to);
       draft.cc = formatAddrs(messages[0].cc);
       await routes["drafts/put"]({ draft });
-      return text(`Draft saved. ${review}: ${app}/#/series/${draft.id}\n\nTo: ${draft.to}\nCc: ${draft.cc}\n${messages.map((m) => m.subject).join("\n")}${issues(lintSeries(draft))}`);
+      return text(`Draft saved. ${review}: ${app}/series/${draft.id}\n\nTo: ${draft.to}\nCc: ${draft.cc}\n${messages.map((m) => m.subject).join("\n")}${issues(lintSeries(draft))}`);
     },
   );
 
@@ -275,7 +277,13 @@ export function createServer(): McpServer {
   return server;
 }
 
-if (import.meta.main) {
-  const handle = serveStdio(createServer);
+export function serve(): void {
+  // Electron replaces stdin with an empty stream on Windows, so read the real one.
+  const input = process.versions.electron && process.platform === "win32" ? createReadStream("", { fd: 0 }) : process.stdin;
+  const handle = serveStdio(createServer, { transport: new StdioServerTransport(input, process.stdout) });
+  // Electron would keep running after the assistant is gone.
+  if (process.versions.electron) input.once("close", () => process.exit(0));
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => void handle.close().finally(() => process.exit(0)));
 }
+
+if (import.meta.main) serve();

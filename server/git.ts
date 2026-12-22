@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { decodeWords } from "postal-mime";
 import { dedupe, parseAddrs } from "../shared/address.ts";
 import { parseSubject } from "../shared/subject.ts";
@@ -10,7 +10,7 @@ import type { Addr, SeriesPatch } from "../shared/types.ts";
 
 function run(cmd: string, args: string[], cwd: string, okCodes = [0]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(cmd, args, { cwd, maxBuffer: 256_000_000, timeout: 90_000, env: { ...process.env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
+    execFile(cmd, args, { cwd, maxBuffer: 256_000_000, timeout: 90_000, windowsHide: true, env: { ...process.env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" } }, (err, stdout, stderr) => {
       const code = err ? (typeof err.code === "number" ? err.code : -1) : 0;
       if (okCodes.includes(code)) resolve(stdout);
       else reject(new Error((stderr || err?.message || `${cmd} failed`).trim().split("\n").slice(0, 4).join("\n")));
@@ -18,8 +18,16 @@ function run(cmd: string, args: string[], cwd: string, okCodes = [0]): Promise<s
   });
 }
 
+/** Git for Windows brings its own Perl but does not put it on the PATH. */
+async function perl(repo: string): Promise<string> {
+  if (process.platform !== "win32") return "perl";
+  const core = (await run("git", ["--exec-path"], repo)).trim(); // <Git>/mingw64/libexec/git-core
+  const bundled = join(core, "../../../usr/bin/perl.exe");
+  return existsSync(bundled) ? bundled : "perl";
+}
+
 async function checkRepo(repo: string): Promise<void> {
-  if (!repo.startsWith("/") || !(await stat(repo).catch(() => null))?.isDirectory()) throw new Error("Enter the full path of a git repository");
+  if (!isAbsolute(repo) || !(await stat(repo).catch(() => null))?.isDirectory()) throw new Error("Enter the full path of a git repository");
   await run("git", ["rev-parse", "--git-dir"], repo).catch(() => {
     throw new Error(`${repo} is not a git repository`);
   });
@@ -120,7 +128,8 @@ export async function maintainers(repo: string, patches: SeriesPatch[]): Promise
   await checkRepo(repo);
   const script = join(repo, "scripts/get_maintainer.pl");
   if (!existsSync(script)) throw new Error("This repository has no scripts/get_maintainer.pl");
-  const text = await withPatchFiles(patches, (files) => run("perl", [script, "--no-git-fallback", "--rolestats", ...files], repo));
+  const bin = await perl(repo);
+  const text = await withPatchFiles(patches, (files) => run(bin, [script, "--no-git-fallback", "--rolestats", ...files], repo));
   const to: Addr[] = [];
   const cc: Addr[] = [];
   for (const line of text.split("\n").filter((l) => l.includes("@"))) {
@@ -137,5 +146,6 @@ export async function checkpatch(repo: string, patches: SeriesPatch[]): Promise<
   await checkRepo(repo);
   const script = join(repo, "scripts/checkpatch.pl");
   if (!existsSync(script)) throw new Error("This repository has no scripts/checkpatch.pl");
-  return withPatchFiles(patches, (files) => Promise.all(files.map(async (f) => (await run("perl", [script, "--no-color", "--terse", "--strict", f], repo, [0, 1])).replaceAll(f, "patch").trim())));
+  const bin = await perl(repo);
+  return withPatchFiles(patches, (files) => Promise.all(files.map(async (f) => (await run(bin, [script, "--no-color", "--terse", "--strict", f], repo, [0, 1])).replaceAll(f, "patch").trim())));
 }

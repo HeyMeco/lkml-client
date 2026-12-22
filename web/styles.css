@@ -284,3 +284,18 @@ fieldset .card + .card { margin-top: 14px; }
   .grid .wide { grid-column: auto; }
   .page { padding-inline: 14px; }
 }
+
+/* Desktop app */
+.find { position: fixed; z-index: 20; top: 10px; right: 18px; display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: var(--raise); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 3px 12px rgb(0 0 0 / 0.2); }
+.find input { width: 200px; }
+.find span { min-width: 76px; font-size: 12px; font-variant-numeric: tabular-nums; }
+::highlight(find) { background: light-dark(#ffe58a, #6b5410); }
+::highlight(find-now) { background: #ff9d2e; color: #1a1200; }
+[data-desktop] :is(.side, .threads > header) { app-region: drag; user-select: none; }
+[data-desktop] :is(.side, .threads > header) :is(a, button, input, .banner) { app-region: no-drag; }
+[data-desktop] body { overscroll-behavior: none; }
+/* Room for the window buttons, which sit on top of the sidebar. */
+[data-desktop="mac"] .side { padding-top: 46px; }
+@media (max-width: 820px) {
+  [data-desktop="mac"] .side { padding: 8px 8px 8px 84px; }
+}

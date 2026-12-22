@@ -4,7 +4,7 @@ import { lintReply, type Issue } from "../shared/lint.ts";
 import { trimQuotes, wrapText } from "../shared/quote.ts";
 import type { Account, ReplyDraft, SendResult } from "../shared/types.ts";
 import { Advice, openWarnings } from "./Advice.tsx";
-import { api, message } from "./lib.ts";
+import { api, message, onHide } from "./lib.ts";
 
 export interface ComposerHandle {
   threadId: string | null;
@@ -45,6 +45,7 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
     return () => clearTimeout(timer.current);
   }, [d]);
   useEffect(() => save, []);
+  useEffect(() => onHide(save), []);
   useEffect(() => {
     const el = area.current;
     if (!el) return;

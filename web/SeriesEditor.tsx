@@ -4,7 +4,7 @@ import { lintSeries } from "../shared/lint.ts";
 import { patchSubject } from "../shared/subject.ts";
 import type { Account, Addr, SendResult, SeriesDraft, SeriesPatch } from "../shared/types.ts";
 import { Advice, openWarnings } from "./Advice.tsx";
-import { api, message } from "./lib.ts";
+import { api, desktop, mac, message, onHide, windows } from "./lib.ts";
 import { MessageBody } from "./MessageBody.tsx";
 
 interface Loaded {
@@ -54,6 +54,7 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
     return () => clearTimeout(timer.current);
   }, [d]);
   useEffect(() => save, []);
+  useEffect(() => onHide(save), []);
 
   const change = (p: Partial<SeriesDraft>) => {
     dirty.current = true;
@@ -139,7 +140,8 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
               });
             }}
           >
-            <label className="wide">Git repository<input className="mono" value={d.repo} placeholder="/home/you/src/linux" onChange={(e) => change({ repo: e.target.value })} /></label>
+            <label className="wide">Git repository<input className="mono" value={d.repo} placeholder={windows ? "C:\\src\\linux" : mac ? "/Users/you/src/linux" : "/home/you/src/linux"} onChange={(e) => change({ repo: e.target.value })} /></label>
+            {desktop && <button type="button" onClick={() => void api<{ path: string | null }>("desktop/choose-folder").then(({ path }) => path && change({ repo: path }))}>Choose…</button>}
             <label>Commits<input className="mono" value={d.range} onChange={(e) => change({ range: e.target.value })} /></label>
             <button className="primary">{d.patches.length ? "Reload commits" : "Load commits"}</button>
           </form>

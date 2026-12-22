@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["server", "shared", "web", "test", "vite.config.ts"]
+  "include": ["electron", "server", "shared", "web", "test", "vite.config.ts", "vite.electron.config.ts"]
 }

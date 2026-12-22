@@ -94,7 +94,7 @@ async function syncFollowed(force: boolean): Promise<number> {
 }
 
 let busy = false;
-export function startBackgroundSync(): void {
+export function startBackgroundSync(onDone?: () => void): void {
   const tick = async (): Promise<void> => {
     if (busy) return;
     busy = true;
@@ -104,6 +104,7 @@ export function startBackgroundSync(): void {
       await syncFollowed(false).catch((e) => console.error(`lore sync: ${problem(e)}`));
     } finally {
       busy = false;
+      onDone?.();
     }
   };
   startImport();

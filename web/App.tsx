@@ -3,7 +3,8 @@ import { parseSubject } from "../shared/subject.ts";
 import type { AppState, Draft, ReplyDraft, SendResult, SeriesDraft, ThreadSummary } from "../shared/types.ts";
 import { Composer, type ComposerHandle } from "./Composer.tsx";
 import { newSeries } from "../shared/draft.ts";
-import { ago, api, go, lastSource, message, useRoute, who } from "./lib.ts";
+import { Find } from "./Find.tsx";
+import { ago, api, desktop, go, lastSource, message, useRoute, who } from "./lib.ts";
 import { SeriesEditor } from "./SeriesEditor.tsx";
 import { Settings } from "./Settings.tsx";
 import { ThreadView } from "./ThreadView.tsx";
@@ -148,6 +149,19 @@ export function App() {
     return () => removeEventListener("keydown", on);
   }, [threads, route]);
 
+  const createSeries = () => (state?.account ? startSeries(newSeries(state.account, lastSource())) : go({ view: "settings" }));
+  // Menu commands and new mail, sent by the desktop app.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { type, hash } = (e as CustomEvent<{ type: string; hash?: string }>).detail;
+      if (type === "refresh") reload();
+      else if (type === "series") createSeries();
+      else if (type === "go" && hash) location.hash = hash;
+    };
+    addEventListener("desktop", on);
+    return () => removeEventListener("desktop", on);
+  });
+
   if (!state) return <div className="empty">{fatal ? <><h2>Cannot reach the client</h2><p>{fatal}</p><button onClick={() => void loadState()}>Try again</button></> : null}</div>;
 
   const nav = (v: string, label: string, n = 0, a = "") => (
@@ -162,7 +176,7 @@ export function App() {
     <div className={`app${route.thread ? " reading" : ""}`}>
       <nav className="side" aria-label="Main">
         <div className="brand"><img src="/icon.svg" alt="" width="24" height="24" /> LKML Client</div>
-        <button className="primary" onClick={() => (state.account ? startSeries(newSeries(state.account, lastSource())) : go({ view: "settings" }))}>New series</button>
+        <button className="primary" onClick={createSeries}>New series</button>
         {nav("inbox", "Inbox", state.unread.inbox)}
         {nav("following", "Following", state.unread.following)}
         {nav("submissions", "My submissions", state.unread.submissions)}
@@ -294,6 +308,7 @@ export function App() {
           />
         )}
       </main>
+      {desktop && <Find />}
     </div>
   );
 }
