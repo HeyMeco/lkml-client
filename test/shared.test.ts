@@ -125,7 +125,7 @@ test("addresses", () => {
 
 test("lint flags top posting", () => {
   const base = { kind: "reply" as const, id: "", updated: 0, from: "", to: "linux-kernel@vger.kernel.org", cc: "", subject: "Re: x", inReplyTo: null, refs: [], threadId: null };
-  assert.ok(lintReply({ ...base, body: "Sounds good\n\nOn x, y wrote:\n> hi" }).some((i) => i.text.startsWith("Top-posted")));
+  assert.ok(lintReply({ ...base, body: "Sounds good\n\nOn x, y wrote:\n> hi" }).some((i) => /top-posting/.test(i.text)));
   assert.deepEqual(lintReply({ ...base, body: "On x, y wrote:\n> hi\n\nSounds good" }), []);
 });
 

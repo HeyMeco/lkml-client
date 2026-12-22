@@ -1,4 +1,5 @@
 import { validAddress } from "../shared/address.ts";
+import { parseSubject } from "../shared/subject.ts";
 import type { Account, AppState, Draft, SeriesDraft, SeriesPatch, ThreadDetail } from "../shared/types.ts";
 import * as db from "./db.ts";
 import { assemble, checkpatch, loadRange, maintainers } from "./git.ts";
@@ -40,7 +41,10 @@ async function state(): Promise<AppState> {
 function detail(id: string, warning: string | null): ThreadDetail {
   const messages = db.threadMessages(id);
   const meta = db.threadMeta(id);
-  return { id, followed: meta.followed, archived: meta.archivedAt > 0, messages, stale: Date.now() - meta.fetchedAt > 5 * MINUTE, warning };
+  const heads = messages.filter((m) => m.mine).map((m) => parseSubject(m.subject)).filter((s) => s.isPatch && !s.isReply);
+  const newest = Math.max(1, ...heads.map((s) => s.version));
+  const superseded = heads.some((s) => s.version === newest && (s.index ?? 1) <= 1 && db.hasNewerVersion(s.title, newest));
+  return { id, superseded, followed: meta.followed, archived: meta.archivedAt > 0, messages, stale: Date.now() - meta.fetchedAt > 5 * MINUTE, warning };
 }
 
 export async function openThread(ref: string, force: boolean): Promise<ThreadDetail> {

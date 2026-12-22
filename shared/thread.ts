@@ -1,6 +1,6 @@
-import { mapReply } from "./quote.ts";
+import { mapReply, REVIEW_TRAILERS } from "./quote.ts";
 import { parseSubject, type SubjectInfo } from "./subject.ts";
-import type { Message } from "./types.ts";
+import type { Message, PreviousVersion } from "./types.ts";
 
 export interface PlacedComment {
   line: number;
@@ -66,4 +66,24 @@ export function placeComments(items: Item[]): Map<string, PlacedComment[]> {
     out.set(patch, list);
   }
   return out;
+}
+
+/** Review tags given to one patch, directly or through its cover letter. */
+export function tagsFor(items: Item[], patch: Item): string[] {
+  const cover = items.find((i) => i.s.isPatch && !i.s.isReply && i.s.version === patch.s.version && i.s.index === 0);
+  const tags = items
+    .filter((i) => i.s.isReply && (i.m.inReplyTo === patch.m.id || (cover && i.m.inReplyTo === cover.m.id)))
+    .flatMap((i) => i.m.trailers.filter((t) => REVIEW_TRAILERS.includes(t.key)).map((t) => `${t.key}: ${t.value}`));
+  return [...new Set(tags)];
+}
+
+export function previousVersion(items: Item[], version: number): PreviousVersion {
+  const series = items.filter((i) => i.s.isPatch && !i.s.isReply && i.s.version === version);
+  const since = Math.min(...series.map((p) => p.m.date));
+  const robots = /bot@|^bot|robot|noreply|no-reply|-bot\b|^sashiko/i;
+  return {
+    date: Math.max(...series.map((p) => p.m.date)),
+    reviewers: [...new Set(items.filter((i) => i.s.isReply && !i.m.mine && i.m.date >= since && !robots.test(i.m.from.address)).map((i) => i.m.from.address))],
+    tags: series.filter((p) => p.s.index !== 0).map((p) => ({ title: p.s.title, tags: tagsFor(items, p).filter((t) => !t.startsWith("Nacked-by")) })),
+  };
 }

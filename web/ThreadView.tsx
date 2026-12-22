@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseDiff } from "../shared/diff.ts";
 import { buildReview, isQuote, quoteRange, REVIEW_TRAILERS, type InlineComment } from "../shared/quote.ts";
 import { parseSubject } from "../shared/subject.ts";
-import { order, placeComments, type Item } from "../shared/thread.ts";
+import { order, placeComments, tagsFor, type Item } from "../shared/thread.ts";
 import type { Account, Message, ReplyDraft, SeriesDraft, ThreadDetail } from "../shared/types.ts";
+import { threadHints } from "../shared/lint.ts";
+import { Advice } from "./Advice.tsx";
 import { DiffFile, Note, type Commenting } from "./DiffView.tsx";
 import { nextVersion, quotedReply, replyTo } from "../shared/draft.ts";
 import { ago, api, download, lastSource, message, useStored, who } from "./lib.ts";
@@ -175,13 +177,7 @@ export function ThreadView(props: {
     delete rest[m.id];
     setPending(rest);
   };
-  const tagsFor = (p: Item) => {
-    const cover = series.find((x) => x.s.index === 0);
-    return data.messages
-      .filter((m) => m.inReplyTo === p.m.id || (cover && m.inReplyTo === cover.m.id))
-      .filter((m) => parseSubject(m.subject).isReply)
-      .flatMap((m) => m.trailers.filter((t) => REVIEW_TRAILERS.includes(t.key)));
-  };
+  const hints = data.superseded || data.archived ? [] : threadHints(items);
   const exportMbox = async () => {
     const real = series.filter((p) => p.s.index !== 0);
     const { base64 } = await api<{ base64: string }>("thread/mbox", { ids: (real.length ? real : items).map((p) => p.m.id) });
@@ -215,8 +211,9 @@ export function ThreadView(props: {
           <button title="Shortcut: e" onClick={() => set({ archived: !data.archived })}>{data.archived ? "Unarchive" : "Archive"}</button>
           {patches.length > 0 && <button onClick={exportMbox} title="Download for git am">Save mbox</button>}
           <button disabled={loading} onClick={() => load(true)}>{loading ? "Checking…" : "Refresh"}</button>
-          {head.m.mine && patches.length > 0 && account && <button className="primary" onClick={() => props.onSeries(nextVersion(account, head.m, lastSource()))}>Prepare v{(versions[0] ?? 1) + 1}</button>}
+          {head.m.mine && patches.length > 0 && account && <button className="primary" onClick={() => props.onSeries(nextVersion(account, head.m, lastSource(), items))}>Prepare v{(versions[0] ?? 1) + 1}</button>}
         </div>
+        <Advice issues={hints} onShow={jump} />
         {(data.warning || error) && <p className="banner warn">{data.warning || error}</p>}
       </header>
 
@@ -262,7 +259,7 @@ export function ThreadView(props: {
           })}
         </div>
       ) : (
-        active && <Changes series={series} active={active} split={split} onPick={setPatch} commenting={commentingFor(active.m)} tags={tagsFor(active)} counts={(m) => (placed.get(m.id)?.length ?? 0) + (pending[m.id]?.length ?? 0)} onReply={() => reply(active.m)} onRef={props.onRef} />
+        active && <Changes series={series} active={active} split={split} onPick={setPatch} commenting={commentingFor(active.m)} tags={tagsFor(items, active)} counts={(m) => (placed.get(m.id)?.length ?? 0) + (pending[m.id]?.length ?? 0)} onReply={() => reply(active.m)} onRef={props.onRef} />
       )}
 
       {waiting.length > 0 && (
@@ -285,14 +282,14 @@ export function ThreadView(props: {
   );
 }
 
-function Changes(props: { series: Item[]; active: Item; split: boolean; onPick: (id: string) => void; commenting: Commenting; tags: { key: string; value: string }[]; counts: (m: Message) => number; onReply: () => void; onRef: (r: string) => void }) {
+function Changes(props: { series: Item[]; active: Item; split: boolean; onPick: (id: string) => void; commenting: Commenting; tags: string[]; counts: (m: Message) => number; onReply: () => void; onRef: (r: string) => void }) {
   const { series, active, commenting } = props;
   const body = active.m.body ?? "";
   const files = useMemo(() => parseDiff(body), [body]);
   const intro = files.length ? body.split("\n").slice(0, files[0].at).join("\n") : body;
   const inDiff = (line: number) => files.some((f) => line >= f.at && line < f.end);
   const general = commenting.placed.filter((c) => !inDiff(c.line));
-  const unique = [...new Set(props.tags.map((t) => `${t.key}: ${t.value}`))];
+  const unique = props.tags;
   const [copied, setCopied] = useState(false);
   return (
     <div className="changes">

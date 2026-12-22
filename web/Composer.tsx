@@ -1,8 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { parseAddrs } from "../shared/address.ts";
-import { lintReply } from "../shared/lint.ts";
+import { dedupe, formatAddrs, parseAddrs } from "../shared/address.ts";
+import { lintReply, type Issue } from "../shared/lint.ts";
 import { trimQuotes, wrapText } from "../shared/quote.ts";
 import type { Account, ReplyDraft, SendResult } from "../shared/types.ts";
+import { Advice, openWarnings } from "./Advice.tsx";
 import { api, message } from "./lib.ts";
 
 export interface ComposerHandle {
@@ -76,6 +77,14 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
   useImperativeHandle(ref, () => ({ threadId: d.threadId, insert: (quoted) => insert(`${quoted}\n\n`) }));
 
   const issues = lintReply(d);
+  const fix = (what: NonNullable<Issue["fix"]>) => {
+    if (what === "trim") change({ body: trimQuotes(d.body) });
+    else if (what === "wrap") change({ body: wrapText(d.body) });
+    else {
+      const to = parseAddrs(d.to).map((a) => a.address);
+      change({ cc: formatAddrs(dedupe([...parseAddrs(d.cc), ...(d.context?.recipients ?? []).map((address) => ({ name: "", address }))], to)) });
+    }
+  };
   const blocked = issues.some((i) => i.level === "error");
   const count = parseAddrs(d.to).length + parseAddrs(d.cc).length;
 
@@ -152,11 +161,11 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
         </>
       )}
       {note && <p className={note.bad ? "banner bad" : "banner"} role="alert">{note.text}</p>}
-      {stage !== "preview" && issues.length > 0 && <ul className="issues">{issues.map((i) => <li key={i.text} className={i.level}>{i.text}</li>)}</ul>}
+      {stage !== "preview" && <Advice issues={issues} onFix={fix} />}
       <footer className="row">
         {stage === "confirm" ? (
           <>
-            <span>Send to {count} {count === 1 ? "address" : "addresses"}? List mail is public and cannot be recalled.</span>
+            <span>Send to {count} {count === 1 ? "address" : "addresses"}? List mail is public and cannot be recalled.{openWarnings(issues)}</span>
             <span className="grow" />
             <button onClick={() => setStage("edit")} disabled={!!busy}>Cancel</button>
             <button className="primary" autoFocus onClick={send} disabled={!!busy}>{busy || "Send now"}</button>

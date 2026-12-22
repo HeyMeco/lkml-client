@@ -223,9 +223,20 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overf
 .raw { background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow: auto; white-space: pre; tab-size: 8; max-height: 420px; }
 .composer > .raw { max-height: none; }
 .raw.small { max-height: 200px; }
-.issues { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 13px; max-height: 92px; overflow-y: auto; }
-.issues li { padding: 1px 9px; border-radius: 99px; background: var(--warn-bg); color: var(--warn); }
-.issues li.error { background: var(--bad-bg); color: var(--bad); }
+.advice { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); max-height: 168px; overflow-y: auto; }
+.composer .advice { flex: none; max-height: 104px; }
+.advice li { display: flex; align-items: start; gap: 8px; padding: 3px 10px; }
+.advice li + li { border-top: 1px solid var(--line); }
+.advice details, .advice .plain { flex: 1; min-width: 0; padding: 2px 0; }
+.advice .plain { padding-left: 14px; }
+.advice summary { cursor: pointer; }
+.advice summary::marker { color: var(--muted); font-size: 10px; }
+.advice p { color: var(--muted); max-width: 80ch; padding: 2px 0 4px 14px; overflow-wrap: anywhere; }
+.advice b { font-weight: 600; margin-right: 4px; }
+.advice b.error { color: var(--bad); }
+.advice b.warn { color: var(--warn); }
+.advice b.tip { color: var(--accent); }
+.advice button { font-size: 12px; min-height: 24px; padding: 0 8px; }
 
 .page { overflow-y: auto; flex: 1; padding: 20px 24px 40px; }
 .page > * { max-width: 860px; margin-inline: auto; }

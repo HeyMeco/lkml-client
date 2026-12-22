@@ -51,6 +51,8 @@ export interface ThreadDetail {
   followed: boolean;
   archived: boolean;
   messages: Message[];
+  /** You have already sent a later version in another thread. */
+  superseded: boolean;
   /** The local copy is old enough to be worth refreshing in the background. */
   stale: boolean;
   /** Set when lore could not be reached and only local copies are shown. */
@@ -111,6 +113,8 @@ export interface ReplyDraft {
   inReplyTo: string | null;
   refs: string[];
   threadId: string | null;
+  /** The message being answered, for advice on the reply. */
+  context?: { date: number; mine: boolean; recipients: string[] };
 }
 
 export interface SeriesPatch {
@@ -139,6 +143,16 @@ export interface SeriesDraft {
   previous: string | null;
   sent: number;
   total: number;
+  /** Output per patch, once checkpatch has run on what is loaded now. */
+  checkpatch?: string[];
+  /** What happened to the previous version, for advice on this one. */
+  context?: PreviousVersion;
+}
+
+export interface PreviousVersion {
+  date: number;
+  reviewers: string[];
+  tags: { title: string; tags: string[] }[];
 }
 
 export type Draft = ReplyDraft | SeriesDraft;

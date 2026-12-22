@@ -143,6 +143,13 @@ export function threadMessages(thread: string): Message[] {
   const mine = myAddresses();
   return (q("SELECT * FROM messages WHERE thread = ? ORDER BY date").all(thread) as Row[]).map((r) => toMessage(r, mine));
 }
+/** Did you post a later version of this patch or series? */
+export function hasNewerVersion(title: string, version: number): boolean {
+  const mine = myAddresses();
+  if (!mine.length) return false;
+  const rows = db.prepare(`SELECT subject FROM messages WHERE from_addr IN (${marks(mine.length)}) AND subject LIKE ? ESCAPE '\\'`).all(...mine, `[%] ${title.replace(/[\\%_]/g, "\\$&")}`) as Row[];
+  return rows.some((r) => parseSubject(r.subject).version > version);
+}
 export function rawMessage(id: string): Buffer | null {
   const r = q("SELECT raw FROM messages WHERE id = ?").get(id) as Row | undefined;
   return r?.raw ? Buffer.from(r.raw as Uint8Array) : null;

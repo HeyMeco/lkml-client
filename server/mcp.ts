@@ -21,7 +21,7 @@ const day = (ms: number): string => new Date(ms).toISOString().slice(0, 16).repl
 const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
 /** Long threads would flood an agent's context, so they come in pieces. */
 const cut = (t: string, offset = 0): string => t.slice(offset, offset + PAGE) + (t.length > offset + PAGE ? `\n\n[Cut. Continue with offset ${offset + PAGE} of ${t.length}]` : "");
-const issues = (list: Issue[]): string => (list.length ? `\n\nTo fix before sending:\n${list.map((i) => `- ${i.level}: ${i.text}`).join("\n")}` : "");
+const issues = (list: Issue[]): string => (list.length ? `\n\nChecks (errors block sending, tips are optional):\n${list.map((i) => `- ${i.level}: ${i.text}${i.why ? `. ${i.why}` : ""}`).join("\n")}` : "");
 const review = "Nothing was sent. The user reviews and sends it in the LKML Client app";
 
 function threadLine(t: ThreadSummary): string {
@@ -235,7 +235,7 @@ export function createServer(): McpServer {
         const near = patches.find((p) => p.m.id === ref) ?? patches.at(-1);
         const head = patches.filter((p) => p.s.version === near?.s.version).sort((x, y) => (x.s.index ?? 1) - (y.s.index ?? 1))[0];
         if (!head?.m.mine) throw new Error("The previous version was not sent by the user");
-        draft = nextVersion(account, head.m, source);
+        draft = nextVersion(account, head.m, source, order(thread.messages));
       }
       if ((a.notes?.length ?? 0) > loaded.patches.length) throw new Error(`There are ${loaded.patches.length} patches but ${a.notes!.length} notes`);
       draft.patches = loaded.patches.map((p, i) => ({ ...p, notes: a.notes?.[i] ?? "" }));

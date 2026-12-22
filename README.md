@@ -22,6 +22,7 @@ You can browse and search lists without an account.
 - **Submissions**: load commits from a git range or `.patch` files, write the cover letter and per-patch notes, run `get_maintainer.pl` and `checkpatch.pl`, preview the exact messages, mail yourself a test copy, then send. Your series are listed with their review tags and status. *Prepare v2* carries over recipients and links the previous version.
 - **Changes**: unified or side-by-side diffs. Review comments from the thread appear on the lines they quote.
 - **Replies**: comment on diff lines and turn the comments into one trimmed, interleaved reply, or select text and choose *Quote in reply*. Trim, wrap and tag helpers keep replies in list style.
+- **Advice**: checks what you are about to send against the kernel's own rules, from sign-offs, tags and changelogs to top-posting and pinging too early. Each note explains why, most with a link to the kernel docs. Only real breakage blocks sending.
 - **Threads**: kernel list mail from your IMAP folder, plus any list on lore.kernel.org. Followed threads and your own series are checked for replies every 10 minutes while the app runs.
 
 ## How mail is handled

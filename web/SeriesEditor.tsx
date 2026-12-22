@@ -3,6 +3,7 @@ import { dedupe, formatAddrs, parseAddrs } from "../shared/address.ts";
 import { lintSeries } from "../shared/lint.ts";
 import { patchSubject } from "../shared/subject.ts";
 import type { Account, Addr, SendResult, SeriesDraft, SeriesPatch } from "../shared/types.ts";
+import { Advice, openWarnings } from "./Advice.tsx";
 import { api, message } from "./lib.ts";
 import { MessageBody } from "./MessageBody.tsx";
 
@@ -33,7 +34,7 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
   const [open, setOpen] = useState<number | null>(null);
   const [preview, setPreview] = useState<string[] | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [checks, setChecks] = useState<string[] | null>(null);
+  const checks = d.checkpatch;
   const latest = useRef(d);
   latest.current = d;
   const dirty = useRef(false);
@@ -75,8 +76,8 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
   };
   const take = (l: Loaded) => {
     const old = latest.current;
-    setChecks(null);
     change({
+      checkpatch: undefined,
       // Notes belong to a patch, so they follow its subject when the series is reloaded.
       patches: l.patches.map((p) => ({ ...p, notes: old.patches.find((o) => o.title === p.title)?.notes ?? "" })),
       cover: { enabled: old.previous || old.patches.length ? old.cover.enabled : l.patches.length > 1, title: old.cover.title || l.coverTitle, blurb: old.cover.blurb || l.coverBlurb, stats: l.coverStats },
@@ -186,7 +187,7 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
               ))}
             </ol>
           )}
-          {d.patches.length > 0 && <button onClick={() => run("Running checkpatch…", async () => { setChecks(await api<string[]>("series/checkpatch", { repo: d.repo, patches: d.patches })); })}>Run checkpatch</button>}
+          {d.patches.length > 0 && <button onClick={() => run("Running checkpatch…", async () => { change({ checkpatch: await api<string[]>("series/checkpatch", { repo: d.repo, patches: d.patches }) }); })}>Run checkpatch</button>}
         </Section>
 
         <Section title="Cover letter" side={<label className="check"><input type="checkbox" checked={d.cover.enabled} onChange={(e) => cover({ enabled: e.target.checked })} /> Include</label>}>
@@ -228,11 +229,11 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
 
       <footer className="sendbar">
         {note && <p className={note.bad ? "banner bad" : "banner"} role="alert">{note.text}</p>}
-        {!locked && d.patches.length > 0 && issues.length > 0 && <ul className="issues">{issues.map((i) => <li key={i.text} className={i.level}>{i.text}</li>)}</ul>}
+        {!locked && d.patches.length > 0 && <Advice issues={issues} />}
         <div className="row">
           {confirming ? (
             <>
-              <span>{locked ? `Send the remaining ${d.total - d.sent} messages?` : `Send ${total} message${total > 1 ? "s" : ""} to ${count} addresses?`} List mail is public and cannot be recalled.</span>
+              <span>{locked ? `Send the remaining ${d.total - d.sent} messages?` : `Send ${total} message${total > 1 ? "s" : ""} to ${count} addresses?`} List mail is public and cannot be recalled.{!locked && openWarnings(issues)}</span>
               <span className="grow" />
               <button onClick={() => setConfirming(false)} disabled={!!busy}>Cancel</button>
               <button className="primary" autoFocus onClick={send} disabled={!!busy}>{busy || "Send now"}</button>

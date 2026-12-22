@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { Account, AppState, Security, ServerConfig } from "../shared/types.ts";
+import { lintAccount } from "../shared/lint.ts";
+import { Advice } from "./Advice.tsx";
 import { api, message } from "./lib.ts";
 
 interface Preset {
@@ -114,6 +116,7 @@ export function Settings({ state, onState }: { state: AppState; onState: (s: App
         <h3>Writing</h3>
         <label>Other addresses you send from<input value={a.aliases.join(", ")} onChange={(e) => setA({ ...a, aliases: e.target.value.split(/,\s*/) })} onBlur={() => setA({ ...a, aliases: a.aliases.map((x) => x.trim()).filter(Boolean) })} placeholder="you@kernel.org, you@work.example" /></label>
         <label>Signature<textarea rows={2} value={a.signature} onChange={(e) => setA({ ...a, signature: e.target.value })} /></label>
+        <Advice issues={lintAccount(a)} />
         {note && <p className={note.bad ? "banner bad pre" : "banner"} role="alert">{note.text}</p>}
         <div className="row">
           <button className="primary" disabled={!!busy}>Save</button>

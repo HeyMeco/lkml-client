@@ -1,6 +1,7 @@
 import { dedupe, formatAddrs } from "./address.ts";
 import { attribution, quoteAll } from "./quote.ts";
 import { parseSubject, replySubject } from "./subject.ts";
+import { previousVersion, type Item } from "./thread.ts";
 import type { Account, Message, ReplyDraft, SeriesDraft } from "./types.ts";
 
 const newId = (): string => crypto.randomUUID();
@@ -16,6 +17,7 @@ export function replyTo(m: Message, account: Account, body?: string): ReplyDraft
   return {
     kind: "reply", id: newId(), updated: 0, from, to: formatAddrs(to), cc: formatAddrs(cc), subject: replySubject(m.subject),
     body: (body ?? quoteAll(m)) + sig, inReplyTo: m.id, refs: [...m.refs.filter((r) => r !== m.id), m.id], threadId: m.threadId,
+    context: { date: m.date, mine: m.mine, recipients: [...to, ...cc].map((a) => a.address) },
   };
 }
 
@@ -34,13 +36,13 @@ export function newSeries(account: Account | null, source: Source): SeriesDraft 
 }
 
 /** Starts vN+1 with the same recipients, prefix and cover text, plus a changelog linking back. */
-export function nextVersion(account: Account, head: Message, source: Source): SeriesDraft {
+export function nextVersion(account: Account, head: Message, source: Source, thread: Item[]): SeriesDraft {
   const s = parseSubject(head.subject);
   const cover = s.index === 0;
   const body = (head.body ?? "").split(/^\S.* \(\d+\):$/m)[0].trim();
   const log = `Changes in v${s.version + 1}:\n- \n\nLink to v${s.version}: https://lore.kernel.org/r/${head.id}`;
   return {
     ...newSeries(account, source), from: head.from.address, to: formatAddrs(head.to), cc: formatAddrs(head.cc), prefix: s.prefix || "PATCH", version: s.version + 1,
-    cover: { enabled: cover, title: cover ? s.title : "", blurb: cover ? `${body}\n\n${log}` : "", stats: "" }, previous: head.id,
+    cover: { enabled: cover, title: cover ? s.title : "", blurb: cover ? `${body}\n\n${log}` : "", stats: "" }, previous: head.id, context: previousVersion(thread, s.version),
   };
 }
