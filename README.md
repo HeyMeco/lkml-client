@@ -4,6 +4,8 @@
 
 Send patch series to kernel mailing lists, follow the replies, and review other people's patches, using your own email account. It runs on your machine and opens in your browser.
 
+![A patch with review comments shown below the lines they quote](assets/screenshots/review.png)
+
 ## Start
 
 Needs Node 24 or newer, and git.
@@ -24,6 +26,20 @@ You can browse and search lists without an account.
 - **Replies**: comment on diff lines and turn the comments into one trimmed, interleaved reply, or select text and choose *Quote in reply*. Trim, wrap and tag helpers keep replies in list style.
 - **Advice**: checks what you are about to send against the kernel's own rules, from sign-offs, tags and changelogs to top-posting and pinging too early. Each note explains why, most with a link to the kernel docs. Only real breakage blocks sending.
 - **Threads**: kernel list mail from your IMAP folder, plus any list on lore.kernel.org. Followed threads and your own series are checked for replies every 10 minutes while the app runs.
+
+**Reply with only the lines you are answering**
+
+![Writing a trimmed reply below the patch](assets/screenshots/reply.png)
+
+**Prepare the next version, with advice before you send**
+
+![Version 2 of a series with warnings about an empty changelog and a missing reviewer](assets/screenshots/series.png)
+
+**Kernel mail only**
+
+![Inbox with a release announcement open](assets/screenshots/inbox.png)
+
+The screenshots use sample data. Only the Linux v7.4 announcement is a [real message](https://lore.kernel.org/lkml/CAHk-=wjv+K2fdecBN=0Sv4dVO2ycdBzM=dHT96_zQk9w7rkzhg@mail.gmail.com/).
 
 ## How mail is handled
 
