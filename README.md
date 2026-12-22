@@ -35,6 +35,26 @@ You can browse and search lists without an account.
 
 Mail and drafts live in `~/Library/Application Support/lkml-client` on macOS and `~/.local/share/lkml-client` elsewhere. Set `LKML_CLIENT_HOME` to move them and `PORT` to change the port.
 
+## Use it from an AI assistant (MCP)
+
+The MCP server lets an assistant search lore, read threads, collect review comments by file and line, and prepare replies and new versions of a series. It works whether or not the app is running, and shares its data.
+
+Claude Code:
+
+```sh
+claude mcp add --scope user lkml -- node /path/to/lkml-client/server/mcp.ts
+```
+
+Other clients:
+
+```json
+{ "mcpServers": { "lkml": { "command": "node", "args": ["/path/to/lkml-client/server/mcp.ts"] } } }
+```
+
+**It cannot send mail.** Replies and series are saved as drafts, and you send them from the app. Emails are written by strangers and can contain text meant to steer an assistant, so posting in your name always needs you. The assistant's provider does see whatever mail it reads, including private replies in kernel threads.
+
+Tools: `list_threads`, `refresh`, `search_lore`, `get_thread`, `get_message`, `get_review_comments`, `follow_thread`, `draft_reply`, `draft_series`, `list_drafts`.
+
 ## Develop
 
 ```sh

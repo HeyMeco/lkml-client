@@ -1,15 +1,9 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { intraline, type DiffLine, type FileDiff, type Hunk } from "../shared/diff.ts";
 import type { InlineComment } from "../shared/quote.ts";
+import type { PlacedComment } from "../shared/thread.ts";
 import { emphasise, highlight, langFor, type Token } from "./highlight.ts";
-
-export interface PlacedComment {
-  line: number;
-  text: string;
-  author: string;
-  when: string;
-  messageId: string;
-}
+import { ago } from "./lib.ts";
 
 export interface Commenting {
   placed: PlacedComment[];
@@ -81,7 +75,7 @@ function pairs(lines: DiffLine[]): [DiffLine | null, DiffLine | null][] {
 export const Note = ({ c, onJump }: { c: PlacedComment; onJump: (id: string) => void }) => (
   <div className="note">
     <header>
-      <b>{c.author}</b> <time>{c.when}</time>
+      <b>{c.author}</b> <time>{ago(c.date)}</time>
       <button className="link" onClick={() => onJump(c.messageId)}>Open message</button>
     </header>
     <pre>{c.text}</pre>

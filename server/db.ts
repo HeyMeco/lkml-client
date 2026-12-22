@@ -14,7 +14,7 @@ export const dataDir =
 mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 chmodSync(dataDir, 0o700);
 
-const db = new DatabaseSync(join(dataDir, "mail.db"));
+const db = new DatabaseSync(join(dataDir, "mail.db"), { timeout: 5000 }); // the app and the MCP server may both be open
 db.exec(`
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;

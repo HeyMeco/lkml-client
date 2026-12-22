@@ -1,69 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseDiff } from "../shared/diff.ts";
-import { buildReview, isQuote, mapReply, quoteRange, REVIEW_TRAILERS, type InlineComment } from "../shared/quote.ts";
-import { parseSubject, type SubjectInfo } from "../shared/subject.ts";
+import { buildReview, isQuote, quoteRange, REVIEW_TRAILERS, type InlineComment } from "../shared/quote.ts";
+import { parseSubject } from "../shared/subject.ts";
+import { order, placeComments, type Item } from "../shared/thread.ts";
 import type { Account, Message, ReplyDraft, SeriesDraft, ThreadDetail } from "../shared/types.ts";
-import { DiffFile, Note, type Commenting, type PlacedComment } from "./DiffView.tsx";
-import { ago, api, download, message, nextVersion, quotedReply, replyTo, useStored, who } from "./lib.ts";
+import { DiffFile, Note, type Commenting } from "./DiffView.tsx";
+import { nextVersion, quotedReply, replyTo } from "../shared/draft.ts";
+import { ago, api, download, lastSource, message, useStored, who } from "./lib.ts";
 import { MessageBody } from "./MessageBody.tsx";
-
-interface Item {
-  m: Message;
-  s: SubjectInfo;
-  depth: number;
-}
-
-function order(messages: Message[]): Item[] {
-  const ids = new Set(messages.map((m) => m.id));
-  const kids = new Map<string, Message[]>();
-  const roots: Message[] = [];
-  for (const m of messages) {
-    const parent = [m.inReplyTo, ...[...m.refs].reverse()].find((r) => r && r !== m.id && ids.has(r));
-    if (parent) kids.set(parent, [...(kids.get(parent) ?? []), m]);
-    else roots.push(m);
-  }
-  const out: Item[] = [];
-  const seen = new Set<string>();
-  const walk = (list: Message[], depth: number) => {
-    const rank = (m: Message) => parseSubject(m.subject);
-    const sorted = [...list].sort((a, b) => {
-      const x = rank(a);
-      const y = rank(b);
-      if (!x.isReply && !y.isReply && x.version === y.version && x.index !== null && y.index !== null) return x.index - y.index;
-      return a.date - b.date;
-    });
-    for (const m of sorted) {
-      if (seen.has(m.id)) continue;
-      seen.add(m.id);
-      out.push({ m, s: rank(m), depth });
-      walk(kids.get(m.id) ?? [], depth + 1);
-    }
-  };
-  walk(roots, 0);
-  walk(messages.filter((m) => !seen.has(m.id)), 0); // reference loops
-  return out;
-}
-
-/** Finds the patch each reply is about and pins its comments to lines of that patch. */
-function placeComments(items: Item[]): Map<string, PlacedComment[]> {
-  const by = new Map(items.map((i) => [i.m.id, i]));
-  const maps = new Map<string, { patch: string; lines: (number | null)[] }>();
-  const out = new Map<string, PlacedComment[]>();
-  for (const { m, s } of items) {
-    if (!s.isReply || m.body === null) continue;
-    const parent = m.inReplyTo ? by.get(m.inReplyTo) : undefined;
-    if (!parent?.m.body) continue;
-    const up = maps.get(parent.m.id);
-    if (parent.s.isReply && !up) continue;
-    const patch = up?.patch ?? parent.m.id;
-    const r = mapReply(parent.m.body, m.body, up?.lines);
-    maps.set(m.id, { patch, lines: r.lines });
-    const list = out.get(patch) ?? [];
-    for (const c of r.comments) list.push({ ...c, author: who(m.from), when: ago(m.date), messageId: m.id });
-    out.set(patch, list);
-  }
-  return out;
-}
 
 const snippet = (m: Message): string => (m.body ?? "").split("\n").find((l) => l.trim() && !isQuote(l) && !/wrote:\s*$|^(On|Le|Am) .*\d/.test(l)) ?? "";
 
@@ -271,7 +215,7 @@ export function ThreadView(props: {
           <button title="Shortcut: e" onClick={() => set({ archived: !data.archived })}>{data.archived ? "Unarchive" : "Archive"}</button>
           {patches.length > 0 && <button onClick={exportMbox} title="Download for git am">Save mbox</button>}
           <button disabled={loading} onClick={() => load(true)}>{loading ? "Checking…" : "Refresh"}</button>
-          {head.m.mine && patches.length > 0 && account && <button className="primary" onClick={() => props.onSeries(nextVersion(account, head.m))}>Prepare v{(versions[0] ?? 1) + 1}</button>}
+          {head.m.mine && patches.length > 0 && account && <button className="primary" onClick={() => props.onSeries(nextVersion(account, head.m, lastSource()))}>Prepare v{(versions[0] ?? 1) + 1}</button>}
         </div>
         {(data.warning || error) && <p className="banner warn">{data.warning || error}</p>}
       </header>

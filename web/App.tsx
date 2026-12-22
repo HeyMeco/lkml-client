@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { parseSubject } from "../shared/subject.ts";
 import type { AppState, Draft, ReplyDraft, SendResult, SeriesDraft, ThreadSummary } from "../shared/types.ts";
 import { Composer, type ComposerHandle } from "./Composer.tsx";
-import { ago, api, go, message, newSeries, useRoute, who } from "./lib.ts";
+import { newSeries } from "../shared/draft.ts";
+import { ago, api, go, lastSource, message, useRoute, who } from "./lib.ts";
 import { SeriesEditor } from "./SeriesEditor.tsx";
 import { Settings } from "./Settings.tsx";
 import { ThreadView } from "./ThreadView.tsx";
@@ -127,7 +128,9 @@ export function App() {
   const openSeries = view === "series" ? (series?.id === arg ? series : (drafts.find((d): d is SeriesDraft => d.id === arg && d.kind === "series") ?? null)) : null;
   useEffect(() => {
     if (view !== "series") setSeries(null);
-  }, [view]);
+    // Drafts can also be written by the MCP server, so look again before showing them.
+    if (view === "series" || view === "drafts") void loadDrafts();
+  }, [view, arg]);
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -159,7 +162,7 @@ export function App() {
     <div className={`app${route.thread ? " reading" : ""}`}>
       <nav className="side" aria-label="Main">
         <div className="brand"><img src="/icon.svg" alt="" width="24" height="24" /> LKML Client</div>
-        <button className="primary" onClick={() => (state.account ? startSeries(newSeries(state.account)) : go({ view: "settings" }))}>New series</button>
+        <button className="primary" onClick={() => (state.account ? startSeries(newSeries(state.account, lastSource())) : go({ view: "settings" }))}>New series</button>
         {nav("inbox", "Inbox", state.unread.inbox)}
         {nav("following", "Following", state.unread.following)}
         {nav("submissions", "My submissions", state.unread.submissions)}

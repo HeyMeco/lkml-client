@@ -43,7 +43,7 @@ function detail(id: string, warning: string | null): ThreadDetail {
   return { id, followed: meta.followed, archived: meta.archivedAt > 0, messages, stale: Date.now() - meta.fetchedAt > 5 * MINUTE, warning };
 }
 
-async function openThread(ref: string, force: boolean): Promise<ThreadDetail> {
+export async function openThread(ref: string, force: boolean): Promise<ThreadDetail> {
   const thread = db.threadOf(ref);
   const missing = !thread || db.threadMessages(thread).some((m) => m.body === null);
   let warning: string | null = null;
@@ -62,7 +62,7 @@ async function openThread(ref: string, force: boolean): Promise<ThreadDetail> {
   return detail(found, warning);
 }
 
-function messageRef(text: string): string {
+export function messageRef(text: string): string {
   const t = text.trim();
   const url = t.match(/^https?:\/\/(?:lore\.kernel\.org\/[^/]+|patch\.msgid\.link|lkml\.kernel\.org\/r)\/([^/?#]+)/);
   if (url) return decodeURIComponent(url[1]);
