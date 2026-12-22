@@ -1,4 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0d9488"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">LC</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="white">
+  <rect width="64" height="64" rx="14" fill="#102e35"/>
+  <path d="M8 43V31C8 13 22 5 32 18C42 5 56 13 56 31V43L38 32H26Z
+           M9 48 32 34 55 48Q54 53 48 53H16Q10 53 9 48Z"/>
+  <g fill="#102e35">
+    <circle cx="21" cy="25" r="3.5"/>
+    <circle cx="43" cy="25" r="3.5"/>
+  </g>
+  <path fill="#ffb630" d="M20 32Q32 25 44 32L35 41Q32 44 29 41Z"/>
 </svg>
