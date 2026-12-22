@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dedupe, formatAddrs, parseAddrs } from "../shared/address.ts";
-import { lintSeries } from "../shared/lint.ts";
+import { forNetNext, lintSeries } from "../shared/lint.ts";
 import { patchSubject } from "../shared/subject.ts";
-import type { Account, Addr, SendResult, SeriesDraft, SeriesPatch } from "../shared/types.ts";
+import type { Account, Addr, NetNext, SendResult, SeriesDraft, SeriesPatch } from "../shared/types.ts";
 import { Advice, openWarnings } from "./Advice.tsx";
 import { api, desktop, mac, message, onHide, windows } from "./lib.ts";
 import { MessageBody } from "./MessageBody.tsx";
@@ -86,7 +86,13 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
     return `Loaded ${l.patches.length} patch${l.patches.length > 1 ? "es" : ""}.`;
   };
 
-  const issues = lintSeries(d);
+  const [netNext, setNetNext] = useState<NetNext | null>(null);
+  const wantsNetNext = forNetNext(d.prefix);
+  // Asked again before sending, since a draft can stay open for days.
+  useEffect(() => {
+    if (wantsNetNext) void api<NetNext | null>("net-next").then(setNetNext, () => {});
+  }, [wantsNetNext, confirming]);
+  const issues = lintSeries(d, Date.now(), netNext);
   const blocked = issues.some((i) => i.level === "error");
   const total = d.patches.length + (d.cover.enabled ? 1 : 0);
   const count = parseAddrs(d.to).length + parseAddrs(d.cc).length;

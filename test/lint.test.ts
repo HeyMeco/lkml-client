@@ -47,6 +47,11 @@ test("recipient rules", () => {
   assert.ok(!has(lintSeries(series({ cc: "netdev@vger.kernel.org", prefix: "PATCH net-next" }), NOW), /target tree/));
 });
 
+test("net-next is closed during the merge window", () => {
+  const check = (prefix: string, open: boolean) => has(lintSeries(series({ cc: "netdev@vger.kernel.org", prefix }), NOW, { open, note: "", checked: NOW }), /net-next is closed/);
+  assert.deepEqual([check("PATCH net-next", false), check("PATCH net-next", true), check("PATCH net", false), check("PATCH RFC net-next", false), check("PATCH bpf-next", false)], [true, false, false, false, false]);
+});
+
 const msg = (id: string, p: Partial<Message>): Message => ({ id, threadId: "p", subject: "[PATCH] foo: Fix lock leak", from: { name: "", address: "me@x.org" }, to: [], cc: [], replyTo: [], date: NOW - 3 * DAY, inReplyTo: null, refs: [], body: "", trailers: [], attachments: [], read: true, mine: true, ...p });
 const review = msg("r", { subject: "Re: [PATCH] foo: Fix lock leak", from: { name: "R", address: "rev@x.org" }, mine: false, date: NOW - 2 * DAY, inReplyTo: "p", body: "On x, Me wrote:\n> a\n\nWhy?\n\nReviewed-by: R <rev@x.org>", trailers: [{ key: "Reviewed-by", value: "R <rev@x.org>" }] });
 

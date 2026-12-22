@@ -2,7 +2,7 @@ import { isListAddress, parseAddrs, validAddress } from "./address.ts";
 import { parseDiff } from "./diff.ts";
 import { findTrailers, isQuote, REVIEW_TRAILERS } from "./quote.ts";
 import type { Item } from "./thread.ts";
-import type { Account, ReplyDraft, SeriesDraft } from "./types.ts";
+import type { Account, NetNext, ReplyDraft, SeriesDraft } from "./types.ts";
 
 export interface Issue {
   /** Errors block sending. Warnings break a documented rule. Tips are advice. */
@@ -98,7 +98,10 @@ export function lintReply(d: ReplyDraft, now = Date.now()): Issue[] {
 
 const PAST = /^(added|adds|adding|fixed|fixes|fixing|removed|removes|removing|changed|changes|changing|updated|updates|updating|made|makes|making|moved|moves|moving|introduced|introduces|introducing|implemented|implements|implementing|renamed|renames|used|uses|using|replaced|replaces|replacing|converted|converts|dropped|drops|improved|improves|improving|allowed|allows|enabled|enables|enabling|supported|supports|corrected|corrects|handled|handles|refactored|refactors)$/i;
 
-export function lintSeries(d: SeriesDraft, now = Date.now()): Issue[] {
+/** RFCs are welcome while net-next is closed. */
+export const forNetNext = (prefix: string): boolean => /\bnet-next\b/.test(prefix) && !/\bRFC\b/i.test(prefix);
+
+export function lintSeries(d: SeriesDraft, now = Date.now(), netNext: NetNext | null = null): Issue[] {
   const out = recipients(d.to, d.cc);
   const add = (level: Issue["level"], text: string, why?: string, link?: string) => out.push({ level, text, why, link });
   const canonical = `${PATCHES}#the-canonical-patch-format`;
@@ -185,6 +188,9 @@ export function lintSeries(d: SeriesDraft, now = Date.now()): Issue[] {
   const net = has("netdev@vger.kernel.org");
   if (net && !/\b(net|net-next|bpf|bpf-next|iproute2|iproute2-next|ethtool|ethtool-next|nf|nf-next|ipsec|ipsec-next|wireless|wireless-next|RFC)\b/.test(d.prefix)) {
     add("warn", "netdev wants a target tree in the prefix", 'Use "PATCH net" for fixes and "PATCH net-next" for new features. net-next is closed during the merge window.', `${NETDEV}#indicating-target-tree`);
+  }
+  if (netNext && !netNext.open && forNetNext(d.prefix)) {
+    add("warn", "net-next is closed", `${netNext.note ? `${netNext.note.replace(/\.$/, "")}. ` : ""}netdev asks not to send new features until it reopens. Send this later, or as "RFC net-next" if you only want comments.`, `${NETDEV}#git-trees-and-patch-flow`);
   }
   if (/\bnet$/.test(d.prefix.trim()) && !d.patches.some((p) => /^Fixes:/m.test(p.body))) add("warn", 'A series for "net" needs Fixes tags', "netdev requires one on every fix.", NETDEV);
 

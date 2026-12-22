@@ -164,3 +164,27 @@ export interface SendResult {
   error: string | null;
   warnings: string[];
 }
+
+/** A tag in Linus Torvalds' tree: a release candidate, or a final release when rc is null. */
+export interface ReleaseTag {
+  version: string;
+  rc: number | null;
+  /** Calendar day in the tagger's time zone, YYYY-MM-DD. */
+  date: string;
+  /** Message-ID of the announcement on lore. */
+  announcement: string | null;
+}
+export interface ReleaseTags {
+  /** Oldest first. */
+  tags: ReleaseTag[];
+  checked: number;
+  warning: string | null;
+}
+
+/** Whether netdev takes new features right now, as its maintainers publish it. */
+export interface NetNext {
+  open: boolean;
+  /** Their own words, such as "Closed until January 4th". */
+  note: string;
+  checked: number;
+}

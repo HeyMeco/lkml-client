@@ -39,6 +39,7 @@ You can browse and search lists without an account.
 - **Replies**: comment on diff lines and turn the comments into one trimmed, interleaved reply, or select text and choose *Quote in reply*. Trim, wrap and tag helpers keep replies in list style.
 - **Advice**: checks what you are about to send against the kernel's own rules, from sign-offs, tags and changelogs to top-posting and pinging too early. Each note explains why, most with a link to the kernel docs. Only real breakage blocks sending.
 - **Threads**: kernel list mail from your IMAP folder, plus any list on lore.kernel.org. Followed threads and your own series are checked for replies every 10 minutes while the app runs.
+- **Release cycle**: whether the merge window is open, when the next candidate and release are expected, whether net-next takes new features, and how long past cycles took. Dates come from the tags in Linus' tree.
 
 **Reply with only the lines you are answering**
 

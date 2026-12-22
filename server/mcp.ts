@@ -5,12 +5,13 @@ import * as z from "zod/v4";
 import { formatAddrs, parseAddrs } from "../shared/address.ts";
 import { parseDiff } from "../shared/diff.ts";
 import { newSeries, nextVersion, replyTo } from "../shared/draft.ts";
-import { lintReply, lintSeries, type Issue } from "../shared/lint.ts";
+import { forNetNext, lintReply, lintSeries, type Issue } from "../shared/lint.ts";
 import { buildReview, type InlineComment } from "../shared/quote.ts";
 import { parseSubject } from "../shared/subject.ts";
 import { order, placeComments } from "../shared/thread.ts";
 import type { Draft, Message, ThreadDetail, ThreadSummary } from "../shared/types.ts";
 import { messageRef, openThread, routes } from "./api.ts";
+import { netNext } from "./cycle.ts";
 import * as db from "./db.ts";
 import { loadRange, maintainers } from "./git.ts";
 import { searchLore, syncList } from "./lore.ts";
@@ -257,7 +258,7 @@ export function createServer(): McpServer {
       draft.to = formatAddrs(messages[0].to);
       draft.cc = formatAddrs(messages[0].cc);
       await routes["drafts/put"]({ draft });
-      return text(`Draft saved. ${review}: ${app}/series/${draft.id}\n\nTo: ${draft.to}\nCc: ${draft.cc}\n${messages.map((m) => m.subject).join("\n")}${issues(lintSeries(draft))}`);
+      return text(`Draft saved. ${review}: ${app}/series/${draft.id}\n\nTo: ${draft.to}\nCc: ${draft.cc}\n${messages.map((m) => m.subject).join("\n")}${issues(lintSeries(draft, Date.now(), forNetNext(draft.prefix) ? await netNext() : null))}`);
     },
   );
 

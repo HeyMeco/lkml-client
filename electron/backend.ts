@@ -32,7 +32,7 @@ function synced(): void {
   badge();
 }
 
-const QUIET = new Set(["state", "threads", "drafts", "drafts/get", "drafts/put", "send/preview"]);
+const QUIET = new Set(["state", "threads", "drafts", "drafts/get", "drafts/put", "send/preview", "cycle", "net-next"]);
 
 process.parentPort.on("message", async ({ data }: { data: Call }) => {
   let status = 200;

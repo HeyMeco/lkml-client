@@ -46,7 +46,7 @@ export function menu({ tell, openWindow, openExternal }: Actions): Menu {
     {
       label: "Go",
       submenu: [
-        view("Inbox", "#/inbox", "CmdOrCtrl+1"), view("Following", "#/following", "CmdOrCtrl+2"), view("My Submissions", "#/submissions", "CmdOrCtrl+3"), view("Drafts", "#/drafts", "CmdOrCtrl+4"), line,
+        view("Inbox", "#/inbox", "CmdOrCtrl+1"), view("Following", "#/following", "CmdOrCtrl+2"), view("My Submissions", "#/submissions", "CmdOrCtrl+3"), view("Drafts", "#/drafts", "CmdOrCtrl+4"), view("Release Cycle", "#/cycle", "CmdOrCtrl+5"), line,
         { label: "Back", accelerator: "CmdOrCtrl+[", click: (_i, w) => (w as BrowserWindow | undefined)?.webContents.navigationHistory.goBack() },
         { label: "Forward", accelerator: "CmdOrCtrl+]", click: (_i, w) => (w as BrowserWindow | undefined)?.webContents.navigationHistory.goForward() },
       ],

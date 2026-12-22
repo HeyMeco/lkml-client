@@ -5,6 +5,7 @@ import { Composer, type ComposerHandle } from "./Composer.tsx";
 import { newSeries } from "../shared/draft.ts";
 import { Find } from "./Find.tsx";
 import { ago, api, desktop, go, lastSource, message, useRoute, who } from "./lib.ts";
+import { ReleaseCycle } from "./ReleaseCycle.tsx";
 import { SeriesEditor } from "./SeriesEditor.tsx";
 import { Settings } from "./Settings.tsx";
 import { ThreadView } from "./ThreadView.tsx";
@@ -185,6 +186,7 @@ export function App() {
         {state.lists.map((l) => <span key={l.name} className="contents">{nav("list", l.name, 0, l.name)}</span>)}
         {!state.lists.length && <a href="#/settings">Add a list</a>}
         <span className="grow" />
+        {nav("cycle", "Release cycle")}
         {nav("settings", "Settings")}
       </nav>
 
@@ -252,6 +254,7 @@ export function App() {
       )}
 
       <main>
+        {view === "cycle" && <ReleaseCycle />}
         {view === "settings" && <Settings state={state} onState={setState} />}
         {view === "series" && (state.account && openSeries ? (
           <SeriesEditor
