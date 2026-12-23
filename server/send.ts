@@ -1,7 +1,7 @@
-import { dedupe, parseAddrs, validAddress } from "../shared/address.ts";
+import { dedupe, formatAddrs, parseAddrs, validAddress } from "../shared/address.ts";
 import { patchSubject } from "../shared/subject.ts";
 import { lintReply, lintSeries } from "../shared/lint.ts";
-import type { Account, Addr, Draft, ReplyDraft, SendResult, SeriesDraft } from "../shared/types.ts";
+import type { Account, Addr, Draft, PreviewMail, ReplyDraft, SendResult, SeriesDraft } from "../shared/types.ts";
 import { buildMessage, messageIdBase, type Outgoing } from "./build.ts";
 import { deleteDraft, fillOutbox, getAccount, markSent, outbox, putDraft, saveMessage, setThread, threadOf } from "./db.ts";
 import { saveToSent } from "./imap.ts";
@@ -58,7 +58,11 @@ export function compose(d: Draft, account: Account, keepIds: string[] = []): Out
   }));
 }
 
-export const preview = (d: Draft): string[] => compose(d, requireAccount()).map((m) => buildMessage(m).toString("utf8").replace(/\r\n/g, "\n"));
+export const preview = (d: Draft): PreviewMail[] =>
+  compose(d, requireAccount()).map((m) => ({
+    from: formatAddrs([m.from]), to: formatAddrs(m.to), cc: formatAddrs(m.cc), subject: m.subject, body: m.body,
+    raw: buildMessage(m).toString("utf8").replace(/\r\n/g, "\n"),
+  }));
 
 /** Mails the draft to yourself only, so you can check how it survives your provider. */
 export async function sendTest(d: Draft): Promise<SendResult> {

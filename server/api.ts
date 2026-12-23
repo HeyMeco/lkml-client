@@ -9,6 +9,7 @@ import { assemble, checkpatch, loadRange, maintainers } from "./git.ts";
 import { importState, startImport } from "./history.ts";
 import { imapFolders, syncImap } from "./imap.ts";
 import { fetchThread, searchLore, subscribe, syncList } from "./lore.ts";
+import { patchNews } from "./news.ts";
 import { homeEnv } from "./paths.ts";
 import { getPassword, peekSecret, setPassword } from "./secrets.ts";
 import { preview, requireAccount, sendDraft, sendTest } from "./send.ts";
@@ -50,7 +51,7 @@ function detail(id: string, warning: string | null): ThreadDetail {
   const heads = messages.filter((m) => m.mine).map((m) => parseSubject(m.subject)).filter((s) => s.isPatch && !s.isReply);
   const newest = Math.max(1, ...heads.map((s) => s.version));
   const superseded = heads.some((s) => s.version === newest && (s.index ?? 1) <= 1 && db.hasNewerVersion(s.title, newest));
-  return { id, superseded, followed: meta.followed, archived: meta.archivedAt > 0, messages, stale: Date.now() - meta.fetchedAt > 5 * MINUTE, warning };
+  return { id, ...(superseded ? { status: "superseded", release: null } : db.threadStatus(id)), followed: meta.followed, archived: meta.archivedAt > 0, messages, stale: Date.now() - meta.fetchedAt > 5 * MINUTE, warning };
 }
 
 export async function openThread(ref: string, force: boolean): Promise<ThreadDetail> {
@@ -172,6 +173,8 @@ export const routes: Record<string, Handler> = {
     db.listThreads(b.view, { list: b.list, text: b.text, archived: b.archived, limit: Math.min(b.limit ?? 200, 2000) }),
   search: async (b: { list: string; query: string }) => db.listThreads("ids", { ids: await searchLore(b.list, b.query), limit: 200 }),
   thread: (b: { id: string; force?: boolean }) => openThread(messageRef(b.id), !!b.force),
+  /** Separate from "thread", which should not wait for a search. */
+  "thread/news": (b: { id: string; message?: string }) => patchNews(b.id, b.message),
   "thread/set": (b: { id: string; followed?: boolean; archived?: boolean; read?: boolean }) => {
     if (b.read !== undefined) db.setRead(b.id, b.read);
     if (b.followed !== undefined || b.archived !== undefined) db.setThread(b.id, { followed: b.followed, archived: b.archived });

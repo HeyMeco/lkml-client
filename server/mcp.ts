@@ -11,6 +11,8 @@ import { buildReview, type InlineComment } from "../shared/quote.ts";
 import { parseSubject } from "../shared/subject.ts";
 import { order, placeComments } from "../shared/thread.ts";
 import type { Draft, Message, ThreadDetail, ThreadSummary } from "../shared/types.ts";
+import { statusLabel } from "../shared/news.ts";
+import { patchNews } from "./news.ts";
 import { messageRef, openThread, routes } from "./api.ts";
 import { netNext } from "./cycle.ts";
 import * as db from "./db.ts";
@@ -31,7 +33,7 @@ const review = "Nothing was sent. The user reviews and sends it in the LKML Clie
 function threadLine(t: ThreadSummary): string {
   const facts = [
     day(t.lastDate), t.from.name || t.from.address, `${t.count} messages`, t.unread ? `${t.unread} unread` : "", t.isPatch ? `v${t.version}, ${t.patches} patches` : "",
-    t.tags.reviewed ? `${t.tags.reviewed} reviewed-by` : "", t.tags.acked ? `${t.tags.acked} acked-by` : "", t.tags.tested ? `${t.tags.tested} tested-by` : "", t.isPatch && t.status ? t.status : "", t.followed ? "followed" : "",
+    t.tags.reviewed ? `${t.tags.reviewed} reviewed-by` : "", t.tags.acked ? `${t.tags.acked} acked-by` : "", t.tags.tested ? `${t.tags.tested} tested-by` : "", t.isPatch ? statusLabel(t) : "", t.followed ? "followed" : "",
   ];
   return `${t.subject}\n  ${facts.filter(Boolean).join(" | ")}\n  id: ${t.id}`;
 }
@@ -213,7 +215,7 @@ export function createServer(): McpServer {
       const inline = comments?.map((c): InlineComment => ({ ...locate(m.body ?? "", c.quote), text: c.text }));
       const draft = replyTo(m, account, inline ? buildReview(m, inline) : `${body!.trimEnd()}\n`);
       await routes["drafts/put"]({ draft });
-      return text(`Draft saved. ${review}: ${app}/drafts\n\nTo: ${draft.to}\nCc: ${draft.cc}\nSubject: ${draft.subject}\n\n${draft.body}${issues(lintReply(draft))}`);
+      return text(`Draft saved. ${review}: ${app}/drafts\n\nTo: ${draft.to}\nCc: ${draft.cc}\nSubject: ${draft.subject}\n\n${draft.body}${issues(lintReply(draft, undefined, draft.threadId ? (await patchNews(draft.threadId, m.id)).news : null))}`);
     },
   );
 

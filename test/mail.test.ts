@@ -155,6 +155,29 @@ test("replies arriving before their parents end up in one thread", async () => {
   assert.equal(db.threadMessages("a@t").length, 4);
 });
 
+test("a thread whose first mail is missing still opens, with its status and newest version", async () => {
+  const save = async (id: string, subject: string, refs: string[], day: number) =>
+    db.saveMessage((await parseMessage(Buffer.from(`From: O <o@x.org>\r\nSubject: ${subject}\r\nMessage-ID: <${id}>\r\nDate: ${day} Dec 2026 10:00:00 +0000\r\nReferences: ${refs.map((r) => `<${r}>`).join(" ")}\r\n\r\nhi\r\n`)))!);
+  await save("v1@n", "[PATCH] n: z", ["gone@n"], 1);
+  await save("r1@n", "Re: [PATCH] n: z", ["gone@n", "v1@n"], 2);
+  await save("v2@n", "[PATCH v2] n: z", ["gone@n", "v1@n"], 3);
+  const news = { checked: Date.now(), version: 2, applied: false, newer: null, merged: null };
+  db.setNews("gone@n", news);
+  assert.equal(db.threadOf("gone@n"), "gone@n");
+  const ask = async (message?: string) => (await routes["thread/news"]({ id: "gone@n", message } as never)) as { news: { newer: { id: string } | null }; status: string };
+  assert.equal((await ask("r1@n")).news.newer?.id, "v2@n");
+  assert.equal((await ask("v2@n")).news.newer, null);
+  assert.equal((await ask()).news.newer, null);
+  assert.equal(db.threadStatus("gone@n").status, "in review");
+  db.setNews("gone@n", { ...news, merged: { id: "s@n", date: 5, title: null, release: "6.18", backports: [] } });
+  assert.equal(db.threadStatus("gone@n").status, "merged");
+  assert.equal(db.threadStatus("gone@n").release, "6.18");
+  db.setNews("gone@n", { ...news, newer: { id: "v3@n", version: 3, date: 5 } });
+  assert.equal(db.threadStatus("gone@n").status, "superseded");
+  db.setNews("gone@n", { ...news, version: 1, newer: { id: "v2@n", version: 2, date: 5 } });
+  assert.equal(db.threadStatus("gone@n").status, "in review");
+});
+
 test("wrong password is reported", async () => {
   const a = account((server.server.address() as { port: number }).port);
   const r = (await routes["account/test"]({ account: a, password: "nope" })) as { smtp: string };

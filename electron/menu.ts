@@ -35,7 +35,9 @@ export function menu({ tell, openWindow, openExternal }: Actions): Menu {
     {
       label: "Edit",
       submenu: [
-        { role: "undo" }, { role: "redo" }, line, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, line,
+        // The page decides: replies keep their own history, other fields use the built-in one.
+        { label: "Undo", accelerator: "CmdOrCtrl+Z", click: () => tell("undo") },
+        { label: "Redo", accelerator: mac ? "Cmd+Shift+Z" : "Ctrl+Y", click: () => tell("redo") }, line, { role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }, line,
         { label: "Find…", accelerator: "CmdOrCtrl+F", click: () => tell("find") },
         { label: "Find Next", accelerator: "CmdOrCtrl+G", click: () => tell("find-next") },
         { label: "Find Previous", accelerator: "CmdOrCtrl+Shift+G", click: () => tell("find-previous") },

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { parseDiff } from "../shared/diff.ts";
 import { buildReview, isQuote, quoteRange, REVIEW_TRAILERS, type InlineComment } from "../shared/quote.ts";
+import { statusLabel } from "../shared/news.ts";
 import { parseSubject } from "../shared/subject.ts";
 import { order, placeComments, tagsFor, type Item } from "../shared/thread.ts";
-import type { Account, Message, ReplyDraft, SeriesDraft, ThreadDetail } from "../shared/types.ts";
-import { threadHints } from "../shared/lint.ts";
+import type { Account, Message, PatchNews, ReplyDraft, SeriesDraft, SubmissionStatus, ThreadDetail } from "../shared/types.ts";
+import { newsIssues, threadHints } from "../shared/lint.ts";
 import { Advice } from "./Advice.tsx";
 import { DiffFile, Note, type Commenting } from "./DiffView.tsx";
 import { nextVersion, quotedReply, replyTo } from "../shared/draft.ts";
-import { ago, api, download, lastSource, message, useStored, who } from "./lib.ts";
+import { ago, api, download, lastSource, message, STATUS, statusClass, useStored, who } from "./lib.ts";
 import { MessageBody } from "./MessageBody.tsx";
 
 const snippet = (m: Message): string => (m.body ?? "").split("\n").find((l) => l.trim() && !isQuote(l) && !/wrote:\s*$|^(On|Le|Am) .*\d/.test(l)) ?? "";
@@ -68,6 +69,18 @@ export function ThreadView(props: {
     setVersion(0);
     void load(false);
   }, [load, props.refresh]);
+
+  const [news, setNews] = useState<{ thread: string; news: PatchNews | null; status: SubmissionStatus | null; release: string | null } | null>(null);
+  const found = data && news?.thread === data.id ? news : null;
+  const status = found?.status ?? data?.status ?? null;
+  useEffect(() => {
+    if (!data?.status) return;
+    // A nudge only: when it cannot be looked up there is nothing to report.
+    void api<{ news: PatchNews | null; status: SubmissionStatus | null; release: string | null }>("thread/news", { id: data.id }).then((n) => {
+      if (n.status !== data.status || n.release !== data.release) props.onChanged();
+      setNews({ ...n, thread: data.id });
+    }, () => {});
+  }, [data?.id, data?.messages]);
 
   const items = useMemo(() => order(data?.messages ?? []), [data]);
   const placed = useMemo(() => placeComments(items), [items]);
@@ -177,7 +190,7 @@ export function ThreadView(props: {
     delete rest[m.id];
     setPending(rest);
   };
-  const hints = data.superseded || data.archived ? [] : threadHints(items);
+  const hints = status === "superseded" || status === "merged" || data.archived ? [] : threadHints(items);
   const exportMbox = async () => {
     const real = series.filter((p) => p.s.index !== 0);
     const { base64 } = await api<{ base64: string }>("thread/mbox", { ids: (real.length ? real : items).map((p) => p.m.id) });
@@ -195,6 +208,7 @@ export function ThreadView(props: {
               {versions.map((v) => <option key={v} value={v}>v{v}</option>)}
             </select>
           ) : patches.length > 0 && <span>v{shown}</span>}
+          {status && <span className={statusClass(status)} title={STATUS[status]}>{statusLabel({ status, release: found?.release ?? data.release })}</span>}
           <span>{who(head.m.from)}</span>
           <span>{new Date(head.m.date).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
           <a href={`https://lore.kernel.org/all/${encodeURIComponent(head.m.id)}/`} target="_blank" rel="noreferrer">lore</a>
@@ -213,6 +227,12 @@ export function ThreadView(props: {
           <button disabled={loading} onClick={() => load(true)}>{loading ? "Checking…" : "Refresh"}</button>
           {head.m.mine && patches.length > 0 && account && <button className="primary" onClick={() => props.onSeries(nextVersion(account, head.m, lastSource(), items))}>Prepare v{(versions[0] ?? 1) + 1}</button>}
         </div>
+        {newsIssues(found?.news ?? null).map((i) => (
+          <p className="banner warn" key={i.text} title={i.why}>
+            {i.text}
+            <button onClick={() => props.onRef(i.messageId!)}>{i.messageId === found?.news?.newer?.id ? `Open v${found?.news?.newer?.version}` : "Show backport"}</button>
+          </p>
+        ))}
         <Advice issues={hints} onShow={jump} />
         {(data.warning || error) && <p className="banner warn">{data.warning || error}</p>}
       </header>

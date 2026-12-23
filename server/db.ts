@@ -1,8 +1,8 @@
 import { mkdirSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { parseSubject } from "../shared/subject.ts";
-import type { Account, Addr, Draft, ListInfo, McpAccess, Message, SubmissionStatus, ThreadSummary, Trailer } from "../shared/types.ts";
+import { isStable, parseSubject } from "../shared/subject.ts";
+import type { Account, Addr, Draft, ListInfo, McpAccess, Message, PatchNews, SubmissionStatus, ThreadSummary, Trailer } from "../shared/types.ts";
 import type { Parsed } from "./parse.ts";
 import { dataDir } from "./paths.ts";
 
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS threads (id TEXT PRIMARY KEY, followed INTEGER NOT NU
 CREATE TABLE IF NOT EXISTS lists (name TEXT PRIMARY KEY, address TEXT NOT NULL, newsgroup TEXT NOT NULL, high INTEGER NOT NULL DEFAULT 0, low INTEGER NOT NULL DEFAULT 0, synced INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, updated INTEGER NOT NULL, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS outbox (draft TEXT NOT NULL, seq INTEGER NOT NULL, msg_json TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (draft, seq));
+CREATE TABLE IF NOT EXISTS patch_news (thread TEXT PRIMARY KEY, json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `);
 chmodSync(join(dataDir, "mail.db"), 0o600);
@@ -150,7 +151,9 @@ export function newReplies(row: number, maxAge = 3 * 86_400_000): { id: string; 
     .map((r) => ({ id: r.id, thread: r.thread, subject: r.subject, from: r.from_name || r.from_addr }));
 }
 
-export const threadOf = (id: string): string | null => ((q("SELECT thread FROM messages WHERE id = ?").get(id) as Row | undefined)?.thread as string) ?? null;
+/** Takes a message or a thread. A thread is named after its first message, which may itself be missing. */
+export const threadOf = (id: string): string | null =>
+  ((q("SELECT thread FROM messages WHERE id = ? UNION ALL SELECT thread FROM messages WHERE thread = ? LIMIT 1").get(id, id) as Row | undefined)?.thread as string) ?? null;
 export function threadMessages(thread: string): Message[] {
   const mine = myAddresses();
   return (q("SELECT * FROM messages WHERE thread = ? ORDER BY date").all(thread) as Row[]).map((r) => toMessage(r, mine));
@@ -260,13 +263,34 @@ function summarize(rows: Row[], mine: string[]): ThreadSummary & { lastAdded: nu
   const real = latest.filter((p) => p.s.index !== 0);
   const allCovered = real.length > 0 && (covered.has(head.r.id) || real.every((p) => covered.has(p.r.id)));
   let status: SubmissionStatus | null = null;
-  if (latest.length) status = applied ? "applied" : allCovered ? "reviewed" : replies ? "in review" : "waiting";
+  if (latest.length && !isStable(head.s.prefix)) status = applied ? "applied" : allCovered ? "reviewed" : replies ? "in review" : "waiting";
   return {
     id: rows[0].thread, subject: head.r.subject, from: { name: head.r.from_name, address: head.r.from_addr },
     date: head.r.date, lastDate: rows.at(-1)!.date, count: rows.length, unread: rows.filter((r) => !r.read).length,
-    patches: real.length || latest.length, version, isPatch: patches.length > 0, followed: false, archived: false, tags, status,
+    patches: real.length || latest.length, version, isPatch: patches.length > 0, followed: false, archived: false, tags, status, release: null,
     lastAdded: Math.max(...rows.map((r) => r.added as number)), key: seriesKey(head.s.title), mineRoot: mine.includes(head.r.from_addr),
   };
+}
+
+export function getNews(thread: string): PatchNews | null {
+  const r = q("SELECT json FROM patch_news WHERE thread = ?").get(thread) as Row | undefined;
+  return r ? (JSON.parse(r.json) as PatchNews) : null;
+}
+export const setNews = (thread: string, news: PatchNews): void =>
+  void q("INSERT INTO patch_news VALUES (?, ?) ON CONFLICT(thread) DO UPDATE SET json = excluded.json").run(thread, JSON.stringify(news));
+
+type Status = Pick<ThreadSummary, "status" | "release">;
+/** Adds what lore knows beyond the thread itself. */
+function currentStatus(s: Status & Pick<ThreadSummary, "id" | "version">): Status {
+  const news = s.status && getNews(s.id);
+  if (!news || news.version !== s.version) return { status: s.status, release: null };
+  const applied = s.status === "applied" || news.applied;
+  if (news.newer && !applied) return { status: "superseded", release: null };
+  return news.merged ? { status: "merged", release: news.merged.release } : { status: applied ? "applied" : s.status, release: null };
+}
+export function threadStatus(thread: string): Status {
+  const rows = q(`SELECT ${LIGHT} FROM messages WHERE thread = ?`).all(thread) as Row[];
+  return rows.length ? currentStatus(summarize(rows, myAddresses())) : { status: null, release: null };
 }
 
 export function listThreads(view: View, arg: { list?: string; ids?: string[]; text?: string; limit: number; archived?: boolean }): ThreadSummary[] {
@@ -282,6 +306,7 @@ export function listThreads(view: View, arg: { list?: string; ids?: string[]; te
   for (const [id, rows] of groups) {
     if (!rows.length) continue;
     const s = summarize(rows, mine);
+    Object.assign(s, currentStatus(s));
     const meta = threadMeta(id);
     s.followed = meta.followed;
     s.archived = meta.archivedAt >= s.lastAdded;

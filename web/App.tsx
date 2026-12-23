@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { statusLabel } from "../shared/news.ts";
 import { parseSubject } from "../shared/subject.ts";
 import type { AppState, Draft, ReplyDraft, SendResult, SeriesDraft, ThreadSummary } from "../shared/types.ts";
 import { Composer, type ComposerHandle } from "./Composer.tsx";
 import { newSeries } from "../shared/draft.ts";
 import { Find } from "./Find.tsx";
-import { ago, api, desktop, go, lastSource, message, useRoute, who } from "./lib.ts";
+import { ago, api, desktop, go, lastSource, message, STATUS, statusClass, useRoute, who } from "./lib.ts";
 import { ReleaseCycle } from "./ReleaseCycle.tsx";
 import { SeriesEditor } from "./SeriesEditor.tsx";
 import { Settings } from "./Settings.tsx";
@@ -165,6 +166,7 @@ export function App() {
       if (type === "refresh") reload();
       else if (type === "series") createSeries();
       else if (type === "go" && hash) location.hash = hash;
+      else if ((type === "undo" || type === "redo") && !document.activeElement?.closest(".composer")) document.execCommand(type);
     };
     addEventListener("desktop", on);
     return () => removeEventListener("desktop", on);
@@ -307,6 +309,7 @@ export function App() {
             ref={composer}
             draft={composing.draft}
             keep={composing.keep}
+            onRef={openRef}
             account={state.account}
             onClose={() => setComposing(null)}
             onSaved={() => (void loadDrafts(), void loadState())}
@@ -337,7 +340,7 @@ function Row({ t, status, active, onClick }: { t: ThreadSummary; status: boolean
           {t.tags.reviewed > 0 && <span className="pill good" title="Reviewed-by">{t.tags.reviewed} reviewed</span>}
           {t.tags.acked > 0 && <span className="pill good" title="Acked-by">{t.tags.acked} acked</span>}
           {t.tags.tested > 0 && <span className="pill good" title="Tested-by">{t.tags.tested} tested</span>}
-          {status && t.status && <span className={`pill st-${t.status.replace(" ", "-")}`}>{t.status}</span>}
+          {t.status && (status || t.status !== "waiting") && <span className={statusClass(t.status)} title={STATUS[t.status]}>{statusLabel(t)}</span>}
         </span>
       </button>
     </li>

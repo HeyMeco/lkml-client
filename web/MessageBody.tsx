@@ -1,5 +1,6 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { parseDiff } from "../shared/diff.ts";
+import { depth, splitLine } from "../shared/editor.ts";
 import { isQuote } from "../shared/quote.ts";
 import { DiffFile, type Commenting } from "./DiffView.tsx";
 
@@ -44,8 +45,11 @@ function Quote({ children, count, open: initial }: { children: ReactNode; count:
   );
 }
 
-/** Text with diffs lifted out. Every line keeps its index so a selection can be quoted exactly. */
-export const MessageBody = memo(function MessageBody({ id, body, split, commenting, onRef }: { id: string; body: string; split: boolean; commenting?: Commenting; onRef: (ref: string) => void }) {
+/**
+ * Text with diffs lifted out. Every line keeps its index so a selection can be quoted exactly.
+ * `bars` shows quotes in full, with a bar per level instead of the > marks.
+ */
+export const MessageBody = memo(function MessageBody({ id, body, split, bars, commenting, onRef }: { id: string; body: string; split: boolean; bars?: boolean; commenting?: Commenting; onRef: (ref: string) => void }) {
   const files = useMemo(() => parseDiff(body), [body]);
   const lines = useMemo(() => body.split("\n"), [body]);
   const out: ReactNode[] = [];
@@ -58,11 +62,13 @@ export const MessageBody = memo(function MessageBody({ id, body, split, commenti
       let stop = i;
       const quoted = isQuote(lines[i]);
       while (stop < to && isQuote(lines[stop]) === quoted) stop++;
-      const rows = lines.slice(i, stop).map((l, k) => (
+      const rows = lines.slice(i, stop).map((l, k) => bars && quoted ? (
+        <div key={i + k} data-line={i + k} className={`${lineClass(l)} bar`} style={{ "--depth": depth(splitLine(l)) } as CSSProperties}>{rich(splitLine(l).text, onRef)}{"\u200b"}</div>
+      ) : (
         <div key={i + k} data-line={i + k} className={lineClass(l)}>{l ? rich(l, onRef) : "\u200b"}</div>
       ));
       // Short quotes give context; long ones are usually the whole mail again.
-      if (quoted && stop - i > 14) {
+      if (quoted && !bars && stop - i > 14) {
         parts.push(<Quote key={`q${i}`} count={stop - i - 6} open={false}>{rows.slice(0, -6)}</Quote>, ...rows.slice(-6));
       } else parts.push(...rows);
       i = stop;

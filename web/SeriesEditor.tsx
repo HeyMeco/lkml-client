@@ -2,9 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dedupe, formatAddrs, parseAddrs } from "../shared/address.ts";
 import { forNetNext, lintSeries } from "../shared/lint.ts";
 import { patchSubject } from "../shared/subject.ts";
-import type { Account, Addr, NetNext, SendResult, SeriesDraft, SeriesPatch } from "../shared/types.ts";
+import type { Account, Addr, NetNext, PreviewMail, SendResult, SeriesDraft, SeriesPatch } from "../shared/types.ts";
 import { Advice, openWarnings } from "./Advice.tsx";
 import { api, desktop, mac, message, onHide, windows } from "./lib.ts";
+import { MailPreview } from "./MailPreview.tsx";
 import { MessageBody } from "./MessageBody.tsx";
 
 interface Loaded {
@@ -32,7 +33,7 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  const [preview, setPreview] = useState<string[] | null>(null);
+  const [preview, setPreview] = useState<PreviewMail[] | null>(null);
   const [confirming, setConfirming] = useState(false);
   const checks = d.checkpatch;
   const latest = useRef(d);
@@ -233,7 +234,7 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
         </Section>
       </fieldset>
 
-      {preview && <Section title="Exactly what will be sent">{preview.map((p, i) => <pre className="raw" key={i}>{p}</pre>)}</Section>}
+      {preview && <Section title="Preview"><MailPreview mails={preview} onRef={onRef} /></Section>}
 
       <footer className="sendbar">
         {note && <p className={note.bad ? "banner bad" : "banner"} role="alert">{note.text}</p>}
@@ -249,7 +250,7 @@ export function SeriesEditor({ draft, account, onSaved, onDone, onRef }: { draft
           ) : (
             <>
               <button className="primary" disabled={(!locked && blocked) || !!busy} onClick={() => setConfirming(true)}>{locked ? "Resume…" : "Send…"}</button>
-              {!locked && <button disabled={!d.patches.length || !!busy} onClick={() => run("Preparing…", async () => setPreview(await api<string[]>("send/preview", { draft: d })))}>Preview</button>}
+              {!locked && <button disabled={!d.patches.length || !!busy} onClick={() => run("Preparing…", async () => setPreview(await api<PreviewMail[]>("send/preview", { draft: d })))}>Preview</button>}
               {!locked && <button disabled={!d.patches.length || !!busy} onClick={() => run("Sending test…", async () => { await api("send/test", { draft: d }); return `Test copies sent to ${d.from || account.email} only.`; })}>Send to me</button>}
               <span className="muted" role="status">{busy}</span>
             </>

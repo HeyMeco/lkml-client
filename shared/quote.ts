@@ -1,7 +1,7 @@
 import type { Message, Trailer } from "./types.ts";
 import { parseDiff } from "./diff.ts";
 
-const TRAILER = /^([A-Z][A-Za-z-]*-by|Fixes|Closes|Link|Cc):\s+(\S.*)$/;
+export const TRAILER = /^([A-Z][A-Za-z-]*-by|Fixes|Closes|Link|Cc):\s+(\S.*)$/;
 export const REVIEW_TRAILERS = ["Reviewed-by", "Acked-by", "Tested-by", "Nacked-by"];
 
 export const isQuote = (line: string): boolean => /^\s?>/.test(line);
@@ -102,7 +102,7 @@ export interface ReplyMap {
 }
 
 const norm = (s: string): string => s.replace(/\s+/g, " ").trim();
-const ATTRIBUTION = /(wrote|writes|said|schrieb)\s*:\s*$/i;
+export const ATTRIBUTION = /(wrote|writes|said|schrieb)\s*:\s*$/i;
 
 /**
  * Works out which parent lines a reply quotes, then hangs each unquoted block off the line above it.
@@ -178,13 +178,17 @@ export function mapReply(parentBody: string, replyBody: string, parentMap?: (num
   return { lines: map, comments };
 }
 
-/** Drops quoted text after the last thing you wrote, and long quotes nobody answered. */
+/**
+ * Drops quoted text after the last thing you wrote, and all but the end of long quotes above an answer.
+ * Until you have written something there is no telling what you will answer, so nothing is dropped.
+ */
 export function trimQuotes(body: string, keep = 12): string {
   const lines = body.split("\n");
-  let last = lines.length - 1;
-  while (last >= 0 && (isQuote(lines[last]) || !lines[last].trim())) last--;
-  const answered = lines.slice(0, last + 1).some(isQuote);
-  const head = last > 0 && answered ? lines.slice(0, last + 1) : lines;
+  const cut = lines.lastIndexOf("-- ");
+  const sig = cut >= 0 ? lines.splice(cut) : [];
+  const last = lines.findLastIndex((l) => l.trim() && !isQuote(l) && !ATTRIBUTION.test(l));
+  if (last < 0 || !lines.slice(0, last).some(isQuote)) return body;
+  const head = lines.slice(0, last + 1);
   const out: string[] = [];
   let i = 0;
   while (i < head.length) {
@@ -198,7 +202,7 @@ export function trimQuotes(body: string, keep = 12): string {
     else out.push(...head.slice(i, stop));
     i = stop;
   }
-  return `${out.join("\n").trimEnd()}\n`;
+  return [...out, "", ...sig].join("\n");
 }
 
 /** Re-wraps your own prose. Quotes, code, trailers and lists are left exactly as typed. */

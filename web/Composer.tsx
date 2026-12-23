@@ -1,10 +1,14 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { dedupe, formatAddrs, parseAddrs } from "../shared/address.ts";
 import { lintReply, type Issue } from "../shared/lint.ts";
+import { insertBlock, joinBody, selectsQuote, splitBody, trimToSelection, visible } from "../shared/editor.ts";
 import { trimQuotes, wrapText } from "../shared/quote.ts";
-import type { Account, ReplyDraft, SendResult } from "../shared/types.ts";
+import { History } from "../shared/undo.ts";
+import type { Account, PatchNews, PreviewMail, ReplyDraft, SendResult } from "../shared/types.ts";
 import { Advice, openWarnings } from "./Advice.tsx";
-import { api, message, onHide } from "./lib.ts";
+import { api, mac, message, onHide } from "./lib.ts";
+import { MailPreview } from "./MailPreview.tsx";
+import { QuoteEditor, type Selection } from "./QuoteEditor.tsx";
 
 export interface ComposerHandle {
   threadId: string | null;
@@ -13,17 +17,23 @@ export interface ComposerHandle {
 
 const TRAILERS = ["Reviewed-by", "Acked-by", "Tested-by", "Reported-by", "Nacked-by"];
 
-export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: boolean; account: Account; onClose: () => void; onSent: (r: SendResult) => void; onSaved: () => void }>(function Composer(
-  { draft, keep, account, onClose, onSent, onSaved },
+export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: boolean; account: Account; onRef: (ref: string) => void; onClose: () => void; onSent: (r: SendResult) => void; onSaved: () => void }>(function Composer(
+  { draft, keep, account, onRef, onClose, onSent, onSaved },
   ref,
 ) {
   const [d, setD] = useState(draft);
   const [stage, setStage] = useState<"edit" | "confirm" | "preview">("edit");
-  const [raw, setRaw] = useState("");
+  const [mails, setMails] = useState<PreviewMail[]>([]);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<{ bad: boolean; text: string } | null>(null);
   const [saved, setSaved] = useState(draft.updated > 0);
+  const lines = useMemo(() => splitBody(d.body), [d.body]);
+  const root = useRef<HTMLElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
+  const history = useRef(new History<{ d: ReplyDraft; sel: Selection }>()).current;
+  const sel = useRef<Selection>([0, 0]);
+  const [select, setSelect] = useState<Selection | null>(null);
+  const [picked, setPicked] = useState(false);
   const dirty = useRef(keep);
   const timer = useRef(0);
   const latest = useRef(d);
@@ -47,39 +57,81 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
   useEffect(() => save, []);
   useEffect(() => onHide(save), []);
   useEffect(() => {
+    // Start where you write: below the quote and above the signature.
+    const sig = lines.findLastIndex((l) => !l.mark && l.text === "-- ");
+    const at = visible(sig > 0 ? lines.slice(0, sig) : lines).length;
+    sel.current = [at, at];
     const el = area.current;
     if (!el) return;
-    const sig = d.body.lastIndexOf("\n-- \n");
-    const at = sig > 0 ? sig : d.body.length;
-    el.focus();
+    el.focus({ preventScroll: true });
     el.setSelectionRange(at, at);
-    el.scrollTop = sig > 0 ? 0 : el.scrollHeight;
+    const box = el.closest(".editor")!;
+    const row = box.querySelectorAll<HTMLElement>(".lines > div")[(sig > 0 ? sig : lines.length) - 1];
+    // Mostly the end of the quote, with some room below to write in.
+    box.scrollTop = row.offsetTop + row.offsetHeight - box.clientHeight * 0.7;
   }, []);
 
-  const change = (p: Partial<ReplyDraft>) => {
+  const put = (next: ReplyDraft) => {
     dirty.current = true;
     setSaved(false);
     setNote(null);
-    setD((x) => ({ ...x, ...p }));
+    // Kept current here too, so two edits before the next render do not lose one.
+    latest.current = next;
+    setD(next);
   };
+  const place = (at: number) => setSelect((sel.current = [at, at]));
+  /** Edits with the same `kind` in quick succession are undone together. */
+  const change = (p: Partial<ReplyDraft>, kind: string | null = null) => {
+    const now = latest.current;
+    if ((Object.keys(p) as (keyof ReplyDraft)[]).every((k) => p[k] === now[k])) return;
+    history.record({ d: now, sel: sel.current }, kind);
+    put({ ...now, ...p });
+  };
+  const travel = (way: "undo" | "redo") => {
+    if (stage === "preview" || busy) return;
+    const now = latest.current;
+    const step = history[way]({ d: now, sel: sel.current });
+    if (!step) return;
+    put(step.d);
+    sel.current = step.sel;
+    if (step.d.body !== now.body) setSelect([...step.sel]);
+  };
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { type } = (e as CustomEvent<{ type: string }>).detail;
+      if ((type === "undo" || type === "redo") && root.current?.contains(document.activeElement)) travel(type);
+    };
+    addEventListener("desktop", on);
+    return () => removeEventListener("desktop", on);
+  });
   const insert = (text: string) => {
-    const el = area.current;
-    const at = el?.selectionStart ?? d.body.length;
-    const before = d.body.slice(0, at);
-    const lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-    const next = `${before}${lead}${text}`;
-    change({ body: next + d.body.slice(el?.selectionEnd ?? at) });
+    const r = insertBlock(latest.current.body, sel.current[1], text);
+    change({ body: r.body });
     setStage("edit");
-    requestAnimationFrame(() => {
-      area.current?.focus();
-      area.current?.setSelectionRange(next.length, next.length);
-    });
+    place(r.caret);
   };
   useImperativeHandle(ref, () => ({ threadId: d.threadId, insert: (quoted) => insert(`${quoted}\n\n`) }));
 
-  const issues = lintReply(d);
+  const [news, setNews] = useState<PatchNews | null>(null);
+  useEffect(() => {
+    if (d.threadId) void api<{ news: PatchNews | null }>("thread/news", { id: d.threadId, message: d.inReplyTo ?? undefined }).then((n) => setNews(n.news), () => {});
+  }, [d.threadId]);
+  const issues = lintReply(d, undefined, news);
+  const trimmed = useMemo(() => trimQuotes(d.body), [d.body]);
+  const trim = () => {
+    if (!picked) return change({ body: trimmed });
+    const r = trimToSelection(lines, ...sel.current);
+    change({ body: joinBody(r.lines) });
+    setPicked(false);
+    place(r.caret);
+  };
+  const show = (id: string) => {
+    const el = document.getElementById(`m-${id}`);
+    if (el) el.scrollIntoView({ block: "start" });
+    else onRef(id);
+  };
   const fix = (what: NonNullable<Issue["fix"]>) => {
-    if (what === "trim") change({ body: trimQuotes(d.body) });
+    if (what === "trim") change({ body: trimmed });
     else if (what === "wrap") change({ body: wrapText(d.body) });
     else {
       const to = parseAddrs(d.to).map((a) => a.address);
@@ -113,20 +165,30 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
       }
       onSent(r);
     });
+  const edit = () => {
+    if (stage === "preview") setSelect([...sel.current]);
+    setStage("edit");
+  };
   const preview = () =>
     run("Preparing…", async () => {
-      setRaw((await api<string[]>("send/preview", { draft: d }))[0]);
+      setMails(await api<PreviewMail[]>("send/preview", { draft: d }));
       setStage("preview");
     });
 
   return (
     <section
+      ref={root}
       className="composer"
       aria-label="Reply"
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !blocked && !busy) setStage("confirm");
-        if (e.key === "Escape" && stage !== "edit") setStage("edit");
+        if (e.key === "Escape" && stage !== "edit") edit();
+        const key = e.key.toLowerCase();
+        if ((mac ? e.metaKey : e.ctrlKey) && !e.altKey && (key === "z" || (key === "y" && !mac))) {
+          e.preventDefault();
+          if (!e.nativeEvent.isComposing) travel(key === "y" || e.shiftKey ? "redo" : "undo");
+        }
       }}
     >
       <header>
@@ -135,7 +197,7 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
         <button onClick={onClose} title="Close and keep the draft">Close</button>
       </header>
       {stage === "preview" ? (
-        <pre className="raw">{raw}</pre>
+        <MailPreview mails={mails} onRef={onRef} />
       ) : (
         <>
           <div className="fields">
@@ -146,23 +208,41 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
                 </select>
               </label>
             )}
-            <label><span>To</span><input value={d.to} onChange={(e) => change({ to: e.target.value })} /></label>
-            <label><span>Cc</span><input value={d.cc} onChange={(e) => change({ cc: e.target.value })} /></label>
-            <label><span>Subject</span><input value={d.subject} onChange={(e) => change({ subject: e.target.value })} /></label>
+            <label><span>To</span><input value={d.to} onChange={(e) => change({ to: e.target.value }, "to")} /></label>
+            <label><span>Cc</span><input value={d.cc} onChange={(e) => change({ cc: e.target.value }, "cc")} /></label>
+            <label><span>Subject</span><input value={d.subject} onChange={(e) => change({ subject: e.target.value }, "subject")} /></label>
           </div>
           <div className="row tools">
-            <button onClick={() => change({ body: trimQuotes(d.body) })} title="Remove quoted text you are not answering">Trim quotes</button>
+            <button disabled={!history.canUndo} onClick={() => travel("undo")} title={`Undo (${mac ? "⌘Z" : "Ctrl+Z"})`}>Undo</button>
+            <button disabled={!history.canRedo} onClick={() => travel("redo")} title={`Redo (${mac ? "⇧⌘Z" : "Ctrl+Y"})`}>Redo</button>
+            <button
+              disabled={!picked && trimmed === d.body}
+              onClick={trim}
+              title={picked ? "Keep only the selected lines of this quote. Your own text stays." : "Remove quotes below your last answer and shorten long ones above it. Select quoted lines to keep only those."}
+            >
+              {picked ? "Trim to selection" : "Trim quotes"}
+            </button>
             <button onClick={() => change({ body: wrapText(d.body) })} title="Wrap your own text at 72 columns">Wrap</button>
             <select aria-label="Insert tag" value="" onChange={(e) => insert(`${e.target.value}: ${account.name} <${d.from || account.email}>\n`)}>
               <option value="" disabled>Insert tag</option>
               {TRAILERS.map((t) => <option key={t}>{t}</option>)}
             </select>
           </div>
-          <textarea ref={area} className="mono" aria-label="Message" spellCheck value={d.body} onChange={(e) => change({ body: e.target.value })} />
+          <QuoteEditor
+            area={area}
+            lines={lines}
+            select={select}
+            onSelect={(s) => (setPicked(selectsQuote(lines, ...s)), (sel.current = s))}
+            onEdit={(next, caret, kind) => {
+              change({ body: joinBody(next) }, kind);
+              sel.current = [caret, caret];
+              setPicked(false);
+            }}
+          />
         </>
       )}
       {note && <p className={note.bad ? "banner bad" : "banner"} role="alert">{note.text}</p>}
-      {stage !== "preview" && <Advice issues={issues} onFix={fix} />}
+      {stage !== "preview" && <Advice issues={issues} onFix={fix} onShow={show} />}
       <footer className="row">
         {stage === "confirm" ? (
           <>
@@ -174,7 +254,7 @@ export const Composer = forwardRef<ComposerHandle, { draft: ReplyDraft; keep: bo
         ) : (
           <>
             <button className="primary" disabled={blocked || !!busy} onClick={() => setStage("confirm")}>Send…</button>
-            {stage === "preview" ? <button onClick={() => setStage("edit")}>Back to editing</button> : <button onClick={preview} disabled={!!busy}>Preview</button>}
+            {stage === "preview" ? <button onClick={edit}>Back to editing</button> : <button onClick={preview} disabled={!!busy}>Preview</button>}
             <button disabled={!!busy} onClick={() => run("Sending test…", async () => { await api("send/test", { draft: d }); setNote({ bad: false, text: `Test copy sent to ${d.from || account.email} only.` }); })}>Send to me</button>
             <span className="muted">{busy}</span>
             <span className="grow" />

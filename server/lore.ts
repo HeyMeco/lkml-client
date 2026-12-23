@@ -63,6 +63,12 @@ async function ingest(data: Buffer, { read, keep }: IngestOptions): Promise<void
   transaction(() => parsed.forEach((m) => saveMessage(m, { read })));
 }
 
+/** One message by itself, without storing it. */
+export async function fetchMessage(id: string): Promise<Parsed | null> {
+  const res = await request(`/all/${enc(id)}/raw`);
+  return res.ok ? parseMessage(Buffer.from(await res.arrayBuffer())) : null;
+}
+
 const unescapeXml = (s: string): string =>
   s.replace(/&#(x?)([0-9a-f]+);/gi, (_, x: string, n: string) => String.fromCodePoint(parseInt(n, x ? 16 : 10)))
     .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");

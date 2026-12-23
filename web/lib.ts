@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Addr } from "../shared/types.ts";
+import type { Addr, SubmissionStatus } from "../shared/types.ts";
 
 export async function api<T = unknown>(name: string, body: unknown = {}): Promise<T> {
   const res = await fetch(`/api/${name}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Lkml-Client": "1" }, body: JSON.stringify(body) }).catch(() => {
@@ -9,6 +9,16 @@ export async function api<T = unknown>(name: string, body: unknown = {}): Promis
   if (!res.ok) throw new Error(data?.error ?? `Request failed (${res.status})`);
   return data;
 }
+
+export const STATUS: Record<SubmissionStatus, string> = {
+  waiting: "No replies yet",
+  "in review": "People have replied",
+  reviewed: "Every patch has a review tag",
+  applied: "A maintainer took it into their tree",
+  merged: "In Linus' tree, going by mails about stable backports",
+  superseded: "A later version was posted",
+};
+export const statusClass = (s: SubmissionStatus): string => `pill st-${s.replace(" ", "-")}`;
 
 /** Set in the desktop app only, where there is no browser around the page. */
 export const desktop = location.protocol === "app:";

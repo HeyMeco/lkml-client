@@ -2,7 +2,7 @@ import { isListAddress, parseAddrs, validAddress } from "./address.ts";
 import { parseDiff } from "./diff.ts";
 import { findTrailers, isQuote, REVIEW_TRAILERS } from "./quote.ts";
 import type { Item } from "./thread.ts";
-import type { Account, NetNext, ReplyDraft, SeriesDraft } from "./types.ts";
+import type { Account, NetNext, PatchNews, ReplyDraft, SeriesDraft } from "./types.ts";
 
 export interface Issue {
   /** Errors block sending. Warnings break a documented rule. Tips are advice. */
@@ -41,7 +41,22 @@ function recipients(to: string, cc: string): Issue[] {
   return out;
 }
 
-export function lintReply(d: ReplyDraft, now = Date.now()): Issue[] {
+const onDay = (ms: number): string => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+/** Tells you when the discussion has moved on from the patch you are looking at. */
+export function newsIssues(news: PatchNews | null): Issue[] {
+  const out: Issue[] = [];
+  if (news?.newer) {
+    out.push({ level: "warn", text: `v${news.newer.version} of this patch was posted on ${onDay(news.newer.date)}`, why: "Comments on an old version are easily missed. Check whether yours still applies and reply to the new one.", messageId: news.newer.id });
+  }
+  if (news?.merged) {
+    const { title, date, id, release, backports } = news.merged;
+    out.push({ level: "warn", text: `${title ? `"${title}" from this series` : "This patch"} was already merged${release ? ` in ${release}` : ""}`, why: `${backports.length ? `Backports were posted for ${backports.join(", ")}.` : `The stable maintainers handled it on ${onDay(date)}, and they only take patches that are in mainline.`} To report a problem with it, name the kernel version you tested.`, messageId: id });
+  }
+  return out;
+}
+
+export function lintReply(d: ReplyDraft, now = Date.now(), news: PatchNews | null = null): Issue[] {
   const out = recipients(d.to, d.cc);
   const all = d.body.split("\n");
   const sig = all.indexOf("-- ");
@@ -56,6 +71,13 @@ export function lintReply(d: ReplyDraft, now = Date.now()): Issue[] {
     const kept = new Set([...parseAddrs(d.to), ...parseAddrs(d.cc)].map((a) => a.address.toLowerCase()));
     const gone = d.context.recipients.filter((a) => !kept.has(a.toLowerCase()));
     if (gone.length) out.push({ level: "warn", text: `${gone.length === 1 ? `${gone[0]} was` : `${gone.length} people or lists were`} dropped from the thread`, why: `Always reply to all, so nobody loses the discussion.${gone.length > 1 ? ` Missing: ${gone.slice(0, 6).join(", ")}${gone.length > 6 ? "…" : ""}` : ""}`, fix: "restore" });
+  }
+  const moved = newsIssues(news);
+  out.push(...moved);
+  const age = d.context ? (now - d.context.date) / DAY : null;
+  if (!moved.length && age !== null && age > 90) {
+    const months = Math.floor(age / 30.44);
+    out.push({ level: "tip", text: `The mail you are answering is ${months < 24 ? `${months} months` : `${Math.floor(months / 12)} years`} old`, why: "It may have been settled since. Check the current code and later threads first." });
   }
   if (!own.length) {
     out.push({ level: "error", text: "You have not written anything yet" });
@@ -76,7 +98,6 @@ export function lintReply(d: ReplyDraft, now = Date.now()): Issue[] {
   if (long) out.push({ level: "warn", text: `${plural(long, "line")} over 80 columns`, why: "Plain text mail is not re-wrapped for the reader. Around 72 columns leaves room for quoting.", fix: "wrap" });
 
   const text = own.join(" ").trim();
-  const age = d.context ? (now - d.context.date) / DAY : null;
   if (/^((gentle|friendly|kind|polite)\s+)?(ping|bump)\b[\s.!?:)]*$/i.test(text)) {
     out.push({ level: "warn", text: "This is only a ping", why: "Mails that just say \"ping\" are considered rude on some lists. Say what you think the status is and ask a concrete question.", link: `${NETDEV}#patch-status` });
   }

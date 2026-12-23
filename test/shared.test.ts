@@ -106,6 +106,9 @@ test("quoting, trimming and wrapping", () => {
   assert.ok(q.includes("\n>\n"));
   const long = Array.from({ length: 40 }, (_, i) => `> l${i}`).join("\n");
   assert.equal(trimQuotes(`${long}\n\nok\n\n> tail\n> tail2\n`, 2), "> [...]\n> l38\n> l39\n\nok\n");
+  const fresh = `On x, A wrote:\n${long}\n\n\n-- \nMe\n`;
+  assert.equal(trimQuotes(fresh), fresh);
+  assert.equal(trimQuotes("On x, A wrote:\n> a\n\nok\n\n> b\n\n-- \nMe\n"), "On x, A wrote:\n> a\n\nok\n\n-- \nMe\n");
   const text = "word ".repeat(30).trim();
   const wrapped = wrapText(`> ${text}\n\n${text}\n\n\tcode ${text}`);
   assert.ok(wrapped.startsWith(`> ${text}\n`));

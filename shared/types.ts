@@ -27,7 +27,27 @@ export interface Message {
   mine: boolean;
 }
 
-export type SubmissionStatus = "waiting" | "in review" | "reviewed" | "applied" | "superseded";
+export type SubmissionStatus = "waiting" | "in review" | "reviewed" | "applied" | "merged" | "superseded";
+
+/** What became of a patch after this thread, as far as the lists show. */
+export interface PatchNews {
+  checked: number;
+  /** The version this was looked up for. */
+  version: number;
+  /** A maintainer wrote in the thread that they took it. */
+  applied: boolean;
+  newer: { id: string; version: number; date: number } | null;
+  /** The first mail about a stable backport. `title` is set when it is one patch of a series. */
+  merged: {
+    id: string;
+    date: number;
+    title: string | null;
+    /** The first mainline release with the patch, such as "6.18". Null when it could not be found out. */
+    release: string | null;
+    /** Stable kernels a backport was posted for. */
+    backports: string[];
+  } | null;
+}
 
 export interface ThreadSummary {
   id: string;
@@ -44,6 +64,7 @@ export interface ThreadSummary {
   archived: boolean;
   tags: { reviewed: number; acked: number; tested: number };
   status: SubmissionStatus | null;
+  release: string | null;
 }
 
 export interface ThreadDetail {
@@ -51,8 +72,10 @@ export interface ThreadDetail {
   followed: boolean;
   archived: boolean;
   messages: Message[];
-  /** You have already sent a later version in another thread. */
-  superseded: boolean;
+  /** Null when this is not a patch. */
+  status: SubmissionStatus | null;
+  /** The release a merged patch is in, if known. */
+  release: string | null;
   /** The local copy is old enough to be worth refreshing in the background. */
   stale: boolean;
   /** Set when lore could not be reached and only local copies are shown. */
@@ -161,6 +184,16 @@ export interface PreviousVersion {
 }
 
 export type Draft = ReplyDraft | SeriesDraft;
+
+/** One mail of a draft, readable and as the exact text on the wire. */
+export interface PreviewMail {
+  from: string;
+  to: string;
+  cc: string;
+  subject: string;
+  body: string;
+  raw: string;
+}
 
 export interface SendResult {
   sent: number;

@@ -11,6 +11,9 @@ export interface SubjectInfo {
   title: string;
 }
 
+/** Backports, such as "[PATCH 6.12 3/90]" and "[PATCH 6.6.y]". */
+export const isStable = (prefix: string): boolean => /(^|[\s/])\d+\.\d+(\.y)?(?=$|[\s/-])|\bAUTOSEL\b/.test(prefix);
+
 const REPLY = /^\s*((re|aw|sv|fwd?|antw)(\[\d+\])?:\s*)+/i;
 
 export function parseSubject(subject: string): SubjectInfo {

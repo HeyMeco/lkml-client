@@ -89,7 +89,8 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 time { font-variant-numeric: tabular-nums; }
 
 .pill { font-size: 12px; line-height: 1.5; padding: 0 7px; border-radius: 99px; background: var(--hover); color: var(--text); white-space: nowrap; }
-.pill.good, .st-reviewed, .st-applied { background: var(--good-bg); color: var(--good); }
+.pill.good, .st-reviewed, .st-applied, .st-merged { background: var(--good-bg); color: var(--good); }
+.st-superseded { background: var(--warn-bg); color: var(--warn); }
 .pill.bad { background: var(--bad-bg); color: var(--bad); }
 .pill.accent, .st-in-review { background: var(--accent-bg); color: var(--text); }
 .banner { background: var(--accent-bg); border-radius: 6px; padding: 7px 10px; display: flex; gap: 12px; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
@@ -218,11 +219,31 @@ main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overf
 .composer .fields { display: grid; gap: 4px; }
 .composer .fields label { display: grid; grid-template-columns: 56px 1fr; align-items: center; color: var(--muted); font-size: 13px; }
 .composer .fields input, .composer .fields select { color: var(--text); padding-block: 3px; min-height: 26px; }
-.composer > textarea, .composer > .raw { flex: 1; min-height: 60px; resize: none; tab-size: 8; }
-/* The faint rule marks column 72: 9px padding plus 72 characters. */
-.composer > textarea { background: linear-gradient(var(--line), var(--line)) calc(9px + 72ch) 0 / 1px 100% no-repeat local, var(--raise); }
+.composer > .preview { flex: 1; }
+.editor { flex: 1; min-height: 60px; overflow-y: auto; scroll-padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--raise); line-height: 19px; --gutter: calc(var(--marks) * 1ch + 16px); }
+.editor:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sheet { position: relative; overflow-x: clip; min-height: 100%; background: linear-gradient(var(--panel), var(--panel)) 0 0 / var(--gutter) 100% no-repeat, linear-gradient(var(--line), var(--line)) var(--gutter) 0 / 1px 100% no-repeat; }
+/* The faint rule marks column 72, where your own text wraps. */
+.sheet::after { content: ""; position: absolute; inset: 0 auto 0 calc(var(--gutter) + 9px + 72ch); width: 1px; background: var(--line); }
+.lines { padding: 6px 0; }
+.lines > div { display: grid; grid-template-columns: var(--gutter) minmax(0, 1fr); }
+.lines span { white-space: pre-wrap; overflow-wrap: break-word; tab-size: 8; }
+.lines span:last-child { padding: 0 9px; }
+.lines .marks { padding-right: 8px; text-align: right; overflow: hidden; white-space: pre; user-select: none; }
+/* Must wrap exactly like .lines, which shows the text. */
+.sheet textarea { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; padding: 6px 9px 6px calc(var(--gutter) + 9px); border: 0; border-radius: 0; outline: 0; resize: none; overflow: hidden; background: none; color: transparent; caret-color: var(--text); white-space: pre-wrap; overflow-wrap: break-word; tab-size: 8; }
+.sheet textarea::selection { color: transparent; background: color-mix(in oklab, var(--accent) 32%, transparent); }
+.preview { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.preview .tabs button { min-height: 24px; }
+.mails { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
+.mail { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); min-width: 0; }
+.mail h3 { font-size: 15px; margin: 0; padding: 10px 12px 6px; overflow-wrap: anywhere; }
+.mail dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0; padding: 0 12px 10px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.mail dt { color: var(--muted); }
+.mail dd { margin: 0; overflow-wrap: anywhere; }
+.bar { padding-left: calc(var(--depth) * 12px); background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 12px) 0 0 / calc(var(--depth) * 12px) 100% no-repeat; }
 .raw { background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; overflow: auto; white-space: pre; tab-size: 8; max-height: 420px; }
-.composer > .raw { max-height: none; }
+.composer .raw { max-height: none; }
 .raw.small { max-height: 200px; }
 .advice { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--raise); max-height: 168px; overflow-y: auto; }
 .composer .advice { flex: none; max-height: 104px; }
