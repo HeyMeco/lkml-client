@@ -186,6 +186,24 @@ export interface ReleaseTags {
   warning: string | null;
 }
 
+/** A stable or longterm kernel, as kernel.org lists it. */
+export interface SupportedKernel {
+  version: string;
+  longterm: boolean;
+  /** The newest point release and its day, YYYY-MM-DD. */
+  latest: string;
+  updated: string;
+  /** Projected month of the last release, YYYY-MM. Null when kernel.org gives none. */
+  eol: string | null;
+  /** No more releases will follow. */
+  ended: boolean;
+}
+export interface KernelSupport {
+  /** Newest first. */
+  kernels: SupportedKernel[];
+  checked: number;
+}
+
 /** Whether netdev takes new features right now, as its maintainers publish it. */
 export interface NetNext {
   open: boolean;

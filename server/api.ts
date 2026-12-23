@@ -3,7 +3,7 @@ import { validAddress } from "../shared/address.ts";
 import type { McpSetup } from "../shared/mcp.ts";
 import { parseSubject } from "../shared/subject.ts";
 import type { Account, AppState, Draft, McpAccess, SeriesDraft, SeriesPatch, ThreadDetail } from "../shared/types.ts";
-import { netNext, releaseTags } from "./cycle.ts";
+import { kernelSupport, netNext, releaseTags } from "./cycle.ts";
 import * as db from "./db.ts";
 import { assemble, checkpatch, loadRange, maintainers } from "./git.ts";
 import { importState, startImport } from "./history.ts";
@@ -189,6 +189,7 @@ export const routes: Record<string, Handler> = {
     ).toString("base64"),
   }),
   cycle: (b: { force?: boolean }) => releaseTags(!!b.force),
+  "kernel-support": (b: { force?: boolean }) => kernelSupport(!!b.force),
   "net-next": (b: { force?: boolean }) => netNext(!!b.force),
   drafts: () => db.listDrafts(),
   "drafts/get": (b: { id: string }) => db.getDraft(b.id),

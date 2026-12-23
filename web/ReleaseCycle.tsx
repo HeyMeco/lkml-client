@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { addDays, daysBetween, nextVersion, releaseCycle, type Cycle, type Step } from "../shared/cycle.ts";
-import type { NetNext, ReleaseTags } from "../shared/types.ts";
+import type { KernelSupport, NetNext, ReleaseTags } from "../shared/types.ts";
 import { ago, api, message } from "./lib.ts";
 
 function today(): string {
@@ -10,6 +10,8 @@ function today(): string {
 /** Dates are calendar days, so they are never shifted to the local time zone. */
 const day = (date: string, year = date.slice(0, 4) !== today().slice(0, 4)): string =>
   new Date(date).toLocaleDateString(undefined, { timeZone: "UTC", day: "numeric", month: "short", year: year ? "numeric" : undefined });
+
+const month = (date: string): string => new Date(`${date}-01`).toLocaleDateString(undefined, { timeZone: "UTC", month: "short", year: "numeric" });
 
 function when(date: string): string {
   const n = daysBetween(today(), date);
@@ -34,18 +36,21 @@ export function ReleaseCycle() {
   const [data, setData] = useState<ReleaseTags | null>(null);
   /** Undefined until the first answer. */
   const [net, setNet] = useState<NetNext | null>();
+  /** Undefined until the first answer. */
+  const [support, setSupport] = useState<KernelSupport | null>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async (force: boolean) => {
     setBusy(true);
     const status = api<NetNext | null>("net-next", { force }).then(setNet, () => setNet(null));
+    const kernels = api<KernelSupport | null>("kernel-support", { force }).then(setSupport, () => setSupport(null));
     try {
       setData(await api<ReleaseTags>("cycle", { force }));
       setError("");
     } catch (e) {
       setError(message(e));
     } finally {
-      await status;
+      await Promise.all([status, kernels]);
       setBusy(false);
     }
   }, []);
@@ -67,6 +72,7 @@ export function ReleaseCycle() {
       {(error || data?.warning) && <p className={error ? "banner bad" : "banner warn"} role="alert">{error || data?.warning}</p>}
       {!data && busy && <p className="muted" role="status">Loading releases from git.kernel.org…</p>}
       {cycle && <Current cycle={cycle} net={net} />}
+      {support !== undefined && <Support support={support} />}
       {cycle && cycle.past.length > 0 && <Past cycle={cycle} />}
     </div>
   );
@@ -102,6 +108,33 @@ function Current({ cycle, net }: { cycle: Cycle; net: NetNext | null | undefined
       )}
       <p>{advice(cycle)} <a href="https://docs.kernel.org/process/2.Process.html" target="_blank" rel="noreferrer">How the process works</a></p>
       <p className="muted">Dates marked ~ are estimates: two weeks of merge window, then a candidate every Sunday up to rc7.{(now.rc ?? 0) < 8 && ` If Linus adds an rc8, the release moves to ${day(addDays(release.start, 7))}.`}</p>
+    </section>
+  );
+}
+
+function Support({ support }: { support: KernelSupport | null }) {
+  return (
+    <section className="card">
+      <h2>Supported kernels</h2>
+      {support ? (
+        <div className="scroll-x">
+          <table className="releases">
+            <thead><tr><th>Version</th><th>Type</th><th>Latest release</th><th>Released</th><th>End of life</th></tr></thead>
+            <tbody>
+              {support.kernels.map((k) => (
+                <tr key={k.version}>
+                  <td>{k.version}</td>
+                  <td>{k.longterm ? "Longterm" : "Stable"}</td>
+                  <td>{k.latest}</td>
+                  <td>{day(k.updated)}</td>
+                  <td>{k.ended ? <span className="pill bad">Ended</span> : k.eol ? <time dateTime={k.eol}>{month(k.eol)}</time> : <span className="muted">Soon after the next release</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="muted">Could not be loaded from kernel.org.</p>}
+      <p className="muted">End of life dates are projections by <a href="https://www.kernel.org/category/releases.html" target="_blank" rel="noreferrer">kernel.org</a> and are often extended.{support && Date.now() - support.checked > 86_400_000 && ` This is a copy saved on ${day(new Date(support.checked).toISOString().slice(0, 10))}, because kernel.org could not be reached.`}</p>
     </section>
   );
 }

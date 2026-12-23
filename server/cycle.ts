@@ -1,10 +1,12 @@
 import { addDays, compareTags, daysBetween } from "../shared/cycle.ts";
-import type { NetNext, ReleaseTag, ReleaseTags } from "../shared/types.ts";
+import type { KernelSupport, NetNext, ReleaseTag, ReleaseTags, SupportedKernel } from "../shared/types.ts";
 import { getKv, setKv } from "./db.ts";
 import { searchPage } from "./lore.ts";
 
 const TAGS = "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/refs/tags";
 const NET_NEXT = "https://netdev.bots.linux.dev/net-next.html";
+const RELEASES = "https://www.kernel.org/releases.json";
+const LONGTERM = "https://www.kernel.org/category/releases.html";
 const MINUTE = 60_000;
 const KEEP = 9; // final releases, so eight complete cycles
 
@@ -71,6 +73,62 @@ export async function releaseTags(force = false): Promise<ReleaseTags> {
     const why = e instanceof Error ? e.message : String(e);
     if (!saved) throw new Error(`Could not load the releases from git.kernel.org: ${why}`);
     return { tags: saved.tags, checked: saved.at, warning: `Showing the last saved copy: ${why}` };
+  }
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Projected end of life by version, such as 6.18 → 2028-12. Only the longterm table of kernel.org has these. */
+export function parseEol(html: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const row of html.split(/<tr\b[^>]*>/)) {
+    const cells = [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1].replace(/<[^>]*>/g, "").trim());
+    const date = cells.at(-1)?.match(/^([A-Z][a-z]{2})[a-z]*\.?,? (\d{4})$/);
+    const month = date ? MONTHS.indexOf(date[1]) + 1 : 0;
+    if (/^\d+\.\d+$/.test(cells[0] ?? "") && date && month) found.set(cells[0], `${date[2]}-${String(month).padStart(2, "0")}`);
+  }
+  return found;
+}
+
+interface Release {
+  moniker: string;
+  version: string;
+  iseol: boolean;
+  released: { isodate: string };
+}
+
+/** Joins releases.json, which knows what is still maintained, with the projected dates. */
+export function supportedKernels(releases: Release[], eol: Map<string, string>): SupportedKernel[] {
+  return releases
+    .filter((r) => r.moniker === "stable" || r.moniker === "longterm")
+    .map((r) => {
+      const version = r.version.split(".").slice(0, 2).join(".");
+      // A new longterm kernel is still called stable in releases.json until the next one replaces it.
+      const longterm = r.moniker === "longterm" || eol.has(version);
+      return { version, longterm, latest: r.version, updated: r.released.isodate, eol: eol.get(version) ?? null, ended: r.iseol };
+    });
+}
+
+/** Null when it could not be loaded. The rest of the page works without it. */
+export async function kernelSupport(force = false): Promise<KernelSupport | null> {
+  const saved = getKv<KernelSupport>("kernel-support");
+  if (saved && Date.now() - saved.checked < (force ? 1 : 60) * MINUTE) return saved;
+  try {
+    const [releases, longterm] = await Promise.all(
+      [RELEASES, LONGTERM].map(async (url) => {
+        const res = await fetch(url, { headers: { "User-Agent": "lkml-client/0.1" }, signal: AbortSignal.timeout(15_000) });
+        if (!res.ok) throw new Error(`kernel.org answered ${res.status}`);
+        return res.text();
+      }),
+    );
+    const eol = parseEol(longterm);
+    const kernels = supportedKernels((JSON.parse(releases) as { releases: Release[] }).releases, eol);
+    if (!eol.size || !kernels.length) throw new Error("unreadable");
+    const support = { kernels, checked: Date.now() };
+    setKv("kernel-support", support);
+    return support;
+  } catch {
+    return saved;
   }
 }
 

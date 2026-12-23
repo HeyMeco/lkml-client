@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { nextVersion, releaseCycle } from "../shared/cycle.ts";
 
 process.env.LKML_CLIENT_HOME = mkdtempSync(join(tmpdir(), "lkml-test-"));
-const { announced, parseNetNext, parseTags } = await import("../server/cycle.ts");
+const { announced, parseEol, parseNetNext, parseTags, supportedKernels } = await import("../server/cycle.ts");
 
 const row = (tag: string, date: string) =>
   `<tr><td><a href='/pub/scm/linux/kernel/git/torvalds/linux.git/tag/?h=${tag}'>${tag}</a></td><td>Linus Torvalds</td><td colspan='2'><span class='age-days' data-ut='1' title='${date} 16:22:20 -0800'>2 days</span></td></tr>\n`;
@@ -39,6 +39,20 @@ test("versions roll over after 19", () => {
 
 test("only announcements count", () => {
   assert.deepEqual(["Linux v7.4", "Linux 7.4-rc7", "Re: Linux 7.4", "Linux 7.3.10", "[GIT PULL] Linux 7.4"].map(announced), ["7.4", "7.4-rc7", null, null, null]);
+});
+
+test("end of life dates", () => {
+  const line = (version: string, eol: string) => `<tr><td>${version}</td>\n<td>Greg Kroah-Hartman &amp; Sasha Levin</td>\n<td>2025-11-30</td>\n<td>${eol}</td>\n</tr>`;
+  const eol = parseEol(`<table><tr><th class="head">Version</th></tr>${line("7.3", "Oct, 2028")}${line("6.18", "Dec, 2028")}${line("6.12", "TBD")}</table>`);
+  assert.deepEqual([...eol], [["7.3", "2028-10"], ["6.18", "2028-12"]]);
+  const release = (moniker: string, version: string, iseol = false) => ({ moniker, version, iseol, released: { isodate: "2026-12-19" } });
+  const kernels = supportedKernels([release("mainline", "7.5-rc1"), release("stable", "7.4.1"), release("stable", "7.3.10"), release("longterm", "6.18.70"), release("longterm", "5.15.227", true), release("linux-next", "next-20261221")], eol);
+  assert.deepEqual(kernels.map((k) => [k.version, k.longterm, k.latest, k.eol, k.ended]), [
+    ["7.4", false, "7.4.1", null, false],
+    ["7.3", true, "7.3.10", "2028-10", false],
+    ["6.18", true, "6.18.70", "2028-12", false],
+    ["5.15", true, "5.15.227", null, true],
+  ]);
 });
 
 test("net-next status", () => {
