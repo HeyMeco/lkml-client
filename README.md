@@ -101,6 +101,7 @@ Tools: `list_threads`, `refresh`, `search_lore`, `get_thread`, `get_message`, `g
 ```sh
 npm run dev         # live reload, in the browser
 npm run app         # desktop app without packaging
+npm run app-update  # build and replace the app in /Applications (macOS)
 npm test
 npm run typecheck
 ```
